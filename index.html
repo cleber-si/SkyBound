@@ -240,6 +240,12 @@
   .cam-help{grid-column:1/-1;font-size:12px;color:var(--grey)}
   .cam-chk{flex-direction:row;align-items:center;gap:6px}
   .cam-wide{grid-column:1/-1}
+  .cam-fit{border:1px dashed var(--line);border-radius:9px;padding:8px 10px;font-size:12.5px}
+  .cam-fit.drop{border-color:var(--gold);background:#fffbeb}
+  .cam-fit-row{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin-top:6px}
+  .cam-fit-name{font-size:12px;color:var(--grey);font-family:var(--mono)}
+  .cam-fit-t{flex-direction:row;align-items:center;gap:6px;font-size:12px}
+  .cam-fit-t input{font-size:12.5px}
   .cam-row select{flex:0 1 190px;min-width:0;font-size:13px}
   .sky-zoom{position:absolute;right:2px;top:2px;display:flex;gap:4px}
   .sky-zoom .btn-sm{min-width:30px;padding:3px 8px}
@@ -575,7 +581,7 @@
     <div class="sub">Where the mount can go — <em>anytime, anywhere</em>.</div>
   </div>
   <div class="hdr-right">
-    <div class="ver">v1.11.0</div>
+    <div class="ver">v1.12.0</div>
     <div class="sig">By <strong>Cleber Silva</strong> · UFC/MALTED · <a href="https://github.com/cleber-si/skybound" target="_blank" rel="noopener">source</a></div>
   </div>
 </header>
@@ -820,9 +826,26 @@
         </div>
         <div class="cam-msg" id="camMsg">The camera image goes under the sky view, kept up to date every 2 minutes. Each telescope keeps its own camera, in this browser.</div>
         <div class="cam-align" id="camAlign" hidden>
-          <div class="cam-help">Line the image up with the bright stars drawn on the view (on a clear night): the centre of the image's sky, its horizon,
-            North, and the mirror if East and West are swapped. With <b>align with the mouse</b>, drag the image on the view; scroll changes its size,
-            Shift + scroll turns it. The numbers are in the image's own pixels. If the stars match near the zenith but not lower down, try another lens.</div>
+          <div class="cam-fit cam-wide" id="camFit">
+            <b>Line it up from a frame</b> <span class="hint">· a clear-night image from this camera, whole (downloaded, or a screenshot of just
+              the image, at any size), and the time it was taken. SkyBound finds the stars and the camera's centre, horizon, turn, mirror and lens.</span>
+            <div class="cam-fit-row">
+              <button type="button" class="btn-ghost btn-sm" id="camFitPick">Choose a frame…</button>
+              <input type="file" id="camFitFile" accept="image/*" hidden>
+              <span class="cam-fit-name" id="camFitName">or drop it here</span>
+              <label class="cam-fit-t">taken at (site's local time) <input type="datetime-local" id="camFitTime" step="1"></label>
+              <button type="button" class="btn-primary btn-sm" id="camFitGo" disabled>Fit</button>
+            </div>
+            <div class="cam-msg" id="camFitMsg"></div>
+            <div class="cam-fit-row" id="camFitAct" hidden>
+              <button type="button" class="btn-primary btn-sm" id="camFitUse">Use it</button>
+              <button type="button" class="btn-ghost btn-sm" id="camFitNo">Discard</button></div>
+          </div>
+          <div class="cam-help">Or line it up by hand, with the bright stars drawn on the view (on a clear night): the zenith's place on the image,
+            the horizon's radius, North, and the mirror if East and West are swapped. <b>The horizon radius comes from the stars</b>, not from the edge of
+            the image's circle: a lens can see past the horizon, or the image can stop well above it. With <b>align with the mouse</b>, drag the image on
+            the view; scroll changes its size, Shift + scroll turns it. The numbers are in the image's own pixels. If the stars match near the zenith but
+            not lower down, try another lens.</div>
           <label class="cam-chk cam-wide"><input type="checkbox" id="camMouse"> align with the mouse</label>
           <label>Centre x (px)<input type="number" id="camCx" step="0.5"></label>
           <label>Centre y (px)<input type="number" id="camCy" step="0.5"></label>
@@ -1107,7 +1130,7 @@
 
 <!-- each file is asked for with ?v=<version>, so a new version never mixes with files
      the browser kept from an older one: change it with the header's version -->
-<script src="js/sites.js?v=1.11.0"></script>
+<script src="js/sites.js?v=1.12.0"></script>
 <script>
 "use strict";
 /* Numbers use the dot: a decimal comma typed or pasted into a number field (or RA/Dec) becomes a dot.
@@ -2227,13 +2250,14 @@ miniShow();
 newHint();
 render();
 </script>
-<script src="js/lookup.js?v=1.11.0"></script>
-<script src="js/fov.js?v=1.11.0"></script>
-<script src="js/hips.js?v=1.11.0"></script>
-<script src="js/engine.js?v=1.11.0"></script>
-<script src="js/field.js?v=1.11.0"></script>
-<script src="js/worldmap.js?v=1.11.0"></script>
-<script src="js/site.js?v=1.11.0"></script>
-<script src="js/sky.js?v=1.11.0"></script>
+<script src="js/lookup.js?v=1.12.0"></script>
+<script src="js/fov.js?v=1.12.0"></script>
+<script src="js/hips.js?v=1.12.0"></script>
+<script src="js/engine.js?v=1.12.0"></script>
+<script src="js/field.js?v=1.12.0"></script>
+<script src="js/worldmap.js?v=1.12.0"></script>
+<script src="js/site.js?v=1.12.0"></script>
+<script src="js/camfit.js?v=1.12.0"></script>
+<script src="js/sky.js?v=1.12.0"></script>
 </body>
 </html>

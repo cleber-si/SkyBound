@@ -16,13 +16,27 @@
   const STARS = [["Sirius",101.2872,-16.7161,-1.44],["Canopus",95.988,-52.6957,-0.62],["Arcturus",213.9153,19.1824,-0.05],["Rigil Kentaurus",219.9021,-60.834,-0.01],["Vega",279.2347,38.7837,0.03],["Capella",79.1723,45.998,0.08],["Rigel",78.6345,-8.2016,0.18],["Procyon",114.8255,5.225,0.4],["Achernar",24.4285,-57.2368,0.45],["Betelgeuse",88.7929,7.4071,0.45],["Agena",210.9559,-60.373,0.61],["Hadar",210.9559,-60.373,0.61],["Altair",297.6958,8.8683,0.76],["Acrux",186.6496,-63.0991,0.77],["Aldebaran",68.9802,16.5093,0.87],["Spica",201.2982,-11.1613,0.98],["Antares",247.3519,-26.432,1.06],["Pollux",116.329,28.0262,1.16],["Fomalhaut",344.4127,-29.6222,1.17],["Formalhaut",344.4127,-29.6222,1.17],["Deneb",310.358,45.2803,1.25],["Mimosa",191.9303,-59.6888,1.25],["Regulus",152.093,11.9672,1.36],["Adara",104.6565,-28.9721,1.5],["Adhara",104.6565,-28.9721,1.5],["Castor",113.6494,31.8883,1.58],["Gacrux",187.7915,-57.1132,1.59],["Shaula",263.4022,-37.1038,1.62],["Bellatrix",81.2828,6.3497,1.64],["Elnath",81.573,28.6074,1.65],["Miaplacidus",138.2999,-69.7172,1.67],["Alnilam",84.0534,-1.2019,1.69],["Alnair",332.0583,-46.961,1.73],["Alnitak",85.1897,-1.9426,1.74],["Alioth",193.5073,55.9598,1.76],["Kaus Australis",276.043,-34.3846,1.79],["Mirfak",51.0807,49.8612,1.79],["Dubhe",165.932,61.751,1.81],["Wezen",107.0979,-26.3932,1.83],["Alcaid",206.8852,49.3133,1.85],["Alkaid",206.8852,49.3133,1.85],["Avior",125.6285,-59.5095,1.86],["Menkalinan",89.8822,44.9474,1.9],["Atria",252.1662,-69.0277,1.91],["Alhena",99.4279,16.3993,1.93],["Peacock",306.4119,-56.7351,1.94],["Polaris",37.9545,89.2641,1.97],["Mirzam",95.6749,-17.9559,1.98],["Alphard",141.8968,-8.6586,1.99],["Algieba",154.9931,19.8415,2.01],["Hamal",31.7934,23.4624,2.01],["Diphda",10.8974,-17.9866,2.04],["Nunki",283.8164,-26.2967,2.05],["Menkent",211.6706,-36.37,2.06],["Alpheratz",2.0969,29.0904,2.07],["Kochab",222.6764,74.1555,2.07],["Mirach",17.433,35.6206,2.07],["Saiph",86.9391,-9.6696,2.07],["Sirrah",2.0969,29.0904,2.07],["Rasalhague",263.7336,12.56,2.08],["Algol",47.0422,40.9556,2.09],["Almach",30.9748,42.3297,2.1],["Denebola",177.2649,14.5721,2.14],["Naos",120.896,-40.0031,2.21],["Alphecca",233.672,26.7147,2.22],["Mizar",200.9814,54.9254,2.23],["Sadr",305.5571,40.2567,2.23],["Suhail",136.999,-43.4326,2.23],["Eltanin",269.1515,51.4889,2.24],["Etamin",269.1515,51.4889,2.24],["Schedar",10.1268,56.5373,2.24],["Mintaka",83.0017,-0.2991,2.25],["Caph",2.2945,59.1498,2.28],["Merak",165.4603,56.3824,2.34],["Izar",221.2467,27.0742,2.35],["Enif",326.0465,9.875,2.38],["Ankaa",6.571,-42.306,2.4],["Phecda",178.4577,53.6948,2.41],["Sabik",257.5945,-15.7249,2.43],["Scheat",345.9436,28.0828,2.44],["Alderamin",319.6449,62.5856,2.45],["Markab",346.1902,15.2053,2.49],["Menkar",45.5699,4.0897,2.54],["Arneb",83.1826,-17.8223,2.58],["Gienah",183.9515,-17.5419,2.58],["Gienah Corvi",183.9515,-17.5419,2.58],["Unukalhai",236.067,6.4256,2.63],["Tarazed",296.5649,10.6133,2.72],["Zubenelgenubi",222.7196,-16.0418,2.75],["Cebalrai",265.8681,4.5673,2.76],["Rasalgethi",258.6619,14.3903,2.78],["Nihal",82.0613,-20.7594,2.81],["Algenib",3.309,15.1836,2.83],["Alcyone",56.8712,24.1051,2.85],["Vindemiatrix",195.5442,10.9592,2.85],["Acamar",44.5653,-40.3047,2.88],["Sadalmelik",331.446,-0.3199,2.95],["Zaurak",59.5074,-13.5085,2.97],["Minkar",182.5312,-22.6198,3.02],["Albereo",292.6803,27.9597,3.05],["Albireo",292.6803,27.9597,3.05],["Alfirk",322.165,70.5607,3.23],["Sulafat",284.7359,32.6896,3.25],["Megrez",183.8565,57.0326,3.32],["Sheliak",282.52,33.3627,3.52],["Atlas",57.2906,24.0534,3.62],["Thuban",211.0973,64.3759,3.67],["Alshain",298.8283,6.4068,3.71],["Electra",56.2189,24.1133,3.72],["Maia",56.4567,24.3677,3.87],["Arkab Prior",290.6596,-44.459,3.96],["Rukbat",290.9716,-40.6159,3.96],["Alcor",201.3064,54.988,3.99],["Merope",56.5816,23.9484,4.14],["Arkab Posterior",290.8047,-44.7998,4.27],["Taygeta",56.3021,24.4673,4.3]];
   const VIS_STORE = "skybound.vis.v1", SYNC_STORE = "skybound.skysync.v1", CAM_STORE = "skybound.cam.v1";
   const CAM_DEF = { url: "", on: false, cx: 0.5, cy: 0.5, r: 0.375, rot: 0, flip: false, op: 0.85, stars: true, lens: "equidistant", w: 0, h: 0 };
-  // cameras whose alignment was measured here: the centre and radius of the horizon circle drawn on the
-  // image (fitted to its pixels, 1.2 px rms), North up as the image is annotated, East to the right (mirrored)
+  // cameras whose alignment was measured, offered only at their own site (within 10 km)
   const PRESETS = {
-    "gemini-s": { name: "Gemini South · Cerro Pachón", page: "https://www2.gemini.edu/observing/telescopes-and-sites/sites/cloud-cameras/gemini-south-all-sky-camera",
+    // LNA's two cameras at Pico dos Dias, lined up from the stars on frames of its dashboard (Aug 2026): picole from
+    // 25 stars (11 to 85 deg altitude, 0.6 px rms) and 10 more on another night, agreeing to 0.002 of the width and
+    // 0.13 deg; 340c from 7 stars on a hazy night (1.0 px rms): to refine from a clear frame. Both equidistant.
+    "lna-picole": { name: "LNA picole · Pico dos Dias", site: [-22.53444, -45.5825], url: "https://coopd.lna.br:8090/img/allsky_picole.jpg",
+      cx: 0.5119, cy: 0.5082, r: 0.4732, rot: 43.34, flip: false, lens: "equidistant", w: 0, h: 0,
+      note: "lined up from 35 stars on two nights (August 2026)" },
+    "lna-340c": { name: "LNA 340c · Pico dos Dias", site: [-22.53444, -45.5825], url: "https://coopd.lna.br:8090/img/allsky340c.jpg",
+      cx: 0.4958, cy: 0.5047, r: 0.4751, rot: 47.47, flip: false, lens: "equidistant", w: 640, h: 480,
+      note: "lined up from 7 stars on a hazy night (August 2026): a clear frame would do better (Line it up from a frame)" },
+    // the centre and radius of the horizon circle drawn on the image (fitted to its pixels, 1.2 px rms), North up as
+    // the image is annotated, East to the right (mirrored)
+    "gemini-s": { name: "Gemini South · Cerro Pachón", site: [-30.2408, -70.7367], page: "https://www2.gemini.edu/observing/telescopes-and-sites/sites/cloud-cameras/gemini-south-all-sky-camera",
       url: "https://s3.us-west-2.amazonaws.com/gemini.edu/sciops/telescopes-and-sites/weather/cerro-pachon/cloud-cam/img.png",
-      cx: 867.9 / 1800, cy: 839.0 / 1760, r: 814.4 / 1800, rot: 0, flip: true, lens: "equidistant", w: 1800, h: 1760 },
+      cx: 867.9 / 1800, cy: 839.0 / 1760, r: 814.4 / 1800, rot: 0, flip: true, lens: "equidistant", w: 1800, h: 1760,
+      note: "lined up from the horizon circle drawn on its image" },
   };
+  const near = (P) => { const la = +$("lat").value, lo = +$("lon").value;
+    return isFinite(la) && isFinite(lo) && typeof SiteTools !== "undefined" && SiteTools.km(la, lo, P.site[0], P.site[1]) <= 10; };
+  const presetOf = (url) => Object.values(PRESETS).find((P) => P.url === url);
   // the lens: how far from the centre (0 to 1 at the horizon) a point at zenith angle z (degrees) is drawn,
   // and back. The view is drawn this way while a camera image is under it.
   const PROJ = {
@@ -55,7 +69,7 @@
   function update(S) {
     if (S !== undefined) st.S = S;           // null: no observatory chosen yet
     const k = siteKey();
-    if (k !== st.camKey) { st.camKey = k; st.cam = camLoad(); camUI(); if (st.cam.on && st.cam.url) camFetch(); else camDrop(); }
+    if (k !== st.camKey) { st.camKey = k; st.cam = camLoad(); fitDrop(); camUI(); if (st.cam.on && st.cam.url) camFetch(); else camDrop(); }
     if (!st.on) return;
     if (!st.S) { blank(); return; }
     const cw = st.S.cw;
@@ -118,6 +132,7 @@
   }
   function draw() {
     const S = st.S; if (!S) return;
+    const PV = st.preview;
     const cv = $("skyCv"), W = Math.max(240, Math.min($("skyWrap").clientWidth, 640)), dpr = window.devicePixelRatio || 1;
     cv.style.width = W + "px"; cv.style.height = W + "px"; cv.width = W * dpr; cv.height = W * dpr;
     const g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, W);
@@ -125,11 +140,13 @@
     // zoomed: the sky R0 × zoom across, its zenith moved by the pan (canvas pixels)
     const R = R0 * st.zoom; clampPan(R);
     const ox = c + st.pan[0], oy = c + st.pan[1];
-    const cam = st.cam && st.cam.on && st.imgOk && st.img, pj = cam ? (PROJ[st.cam.lens] || PROJ.equidistant) : PROJ.equidistant;
+    // the image under the view: the camera's, or a frame just fitted (shown at its own time, to check the fit)
+    const C = PV ? PV.C : st.cam, img = PV ? PV.img : st.img;
+    const cam = PV ? true : !!(st.cam && st.cam.on && st.imgOk && st.img), pj = cam ? (PROJ[C.lens] || PROJ.equidistant) : PROJ.equidistant;
     const rz = (alt) => R * pj.f(90 - alt);
     const P = (alt, az) => { const r = rz(alt); return [ox - r * Math.sin(az * D2R), oy - r * Math.cos(az * D2R)]; };
     st.geom = { c, R, W, ox, oy, pj };
-    const date = new Date(st.t), lat = S.lat, lon = S.lon;
+    const date = new Date(PV ? PV.t : st.t), lat = S.lat, lon = S.lon;
     const sun = sunEqu(date), sAlt = altOfRaw(sun.ra_h, sun.dec, date, lat, lon), sAz = azOfRaw(sun.ra_h, sun.dec, date, lat, lon);
     let sh = Math.max(0, Math.min(1, -sAlt / 18)); sh = sh * sh * (3 - 2 * sh);
     const DAY = night ? [70, 74, 82] : [196, 214, 238], NIGHT = [10, 17, 40], sky = mix(DAY, NIGHT, sh), dark = sh > 0.45 || night;
@@ -138,10 +155,10 @@
     // the sky, and the camera's image on it
     circle(R); g.fillStyle = rgb(sky); g.fill();
     if (cam) {
-      const C = st.cam, w = st.img.naturalWidth, h = st.img.naturalHeight, k = R / (C.r * w);
-      g.save(); circle(R); g.clip(); g.globalAlpha = C.op;
+      const w = img.naturalWidth, h = img.naturalHeight, k = R / (C.r * w);
+      g.save(); circle(R); g.clip(); g.globalAlpha = PV ? 1 : C.op;
       g.translate(ox, oy); g.rotate(C.rot * D2R); g.scale(C.flip ? -k : k, k);
-      g.drawImage(st.img, -C.cx * w, -C.cy * h);
+      g.drawImage(img, -C.cx * w, -C.cy * h);
       g.restore();
     }
     limits(g, ox, oy, R, pj);
@@ -157,19 +174,20 @@
     g.font = "10px " + FF; g.fillStyle = dark ? "rgba(205,215,235,.65)" : "rgba(30,45,70,.6)";
     for (const a of [30, 60]) g.fillText(a + "°", ox + 12, oy - rz(a) + 7);
     // bright stars, to line a camera image up
-    if (cam && st.cam.stars) {
+    if (cam && (PV || st.cam.stars)) {
       g.textAlign = "left";
       for (const [nm, ra, de, mag] of STARS) {
-        const p = precessOnly(ra / 15, de, date), a = altOfRaw(p.ra_h, p.dec, date, lat, lon);
+        const p = precessOnly(ra / 15, de, date), a0 = altOfRaw(p.ra_h, p.dec, date, lat, lon), a = a0 + refraction(a0);   // where the camera sees it
         if (a < 2) continue;
         const [x, y] = P(a, azOfRaw(p.ra_h, p.dec, date, lat, lon)), rr = Math.max(1.6, 4.2 - mag);
         g.beginPath(); g.arc(x, y, rr + 2, 0, 2 * Math.PI); g.strokeStyle = "rgba(255,214,102,.95)"; g.lineWidth = 1.2; g.stroke();
         if (mag < 1.3) { g.fillStyle = "rgba(255,214,102,.95)"; g.fillText(nm, x + rr + 4, y); }
       }
     }
-    // the targets: tracks through the night (Sun below the horizon), and where they are now
+    // the targets: tracks through the night (Sun below the horizon), and where they are now (not over a fitted frame)
     tracksFor(S);
     st.dots = [];
+    if (!PV) {
     const act = typeof ACTIVE === "number" ? ACTIVE : -1;
     st.tracks.list.forEach((tr, i) => {
       if (!tr) return;
@@ -194,6 +212,7 @@
       g.lineWidth = 3; g.lineJoin = "round"; g.strokeStyle = dark ? "rgba(10,17,40,.85)" : "rgba(255,255,255,.85)"; g.strokeText(tr.name, lx, y);
       g.fillStyle = dark ? "#eef2f8" : "#15202e"; g.fillText(tr.name, lx, y);
       st.dots.push({ i, x, y, name: tr.name, alt: p.alt, az: p.az });
+    }
     }
     // the Moon, its lit part turned toward the Sun (drawn larger than life)
     const m = moonAltAz(date, siteCtx(lat, lon));
@@ -262,6 +281,7 @@
   }
   function note(sAlt) {
     const n = $("skyNote"), now = Date.now(), parts = [];
+    if (st.preview) { n.textContent = `Your frame at ${hmL(st.preview.t)} (${fmtISO(st.preview.t).slice(0, 10)}), lined up by the fit: the rings are the bright stars then.`; return; }
     if (sAlt > 0) parts.push("The Sun is up at this time.");
     if (st.cam && st.cam.on && st.imgOk) {
       const ago = Math.round((now - st.imgAt) / 60000);
@@ -357,7 +377,10 @@
     $("camShow").hidden = !!C.on; $("camHide").hidden = !C.on; $("camAlign").hidden = !C.on;
     $("camOp").value = C.op; $("camLens").value = PROJ[C.lens] ? C.lens : "equidistant";
     $("camFlip").checked = !!C.flip; $("camStars").checked = C.stars !== false;
-    const p = Object.keys(PRESETS).find((k) => PRESETS[k].url === C.url); $("camPreset").value = p || "";
+    const keys = Object.keys(PRESETS).filter((k) => near(PRESETS[k]) || PRESETS[k].url === C.url);
+    $("camPreset").innerHTML = '<option value="">known cameras here…</option>' + keys.map((k) => `<option value="${k}">${esc(PRESETS[k].name)}</option>`).join("");
+    $("camPreset").hidden = !keys.length;
+    const p = keys.find((k) => PRESETS[k].url === C.url); $("camPreset").value = p || "";
     camFields();
   }
   // the centre and the horizon radius in the image's pixels (its size is known once it has loaded once)
@@ -380,7 +403,8 @@
       if (st.cam.url !== url) return;
       st.img = img; st.imgOk = true; st.imgAt = Date.now();
       if (st.cam.w !== img.naturalWidth || st.cam.h !== img.naturalHeight) { st.cam.w = img.naturalWidth; st.cam.h = img.naturalHeight; camSave(); camFields(); }
-      camMsg("", `Camera image ${img.naturalWidth}×${img.naturalHeight}, loaded ${hmL(st.imgAt)}, kept up to date every 2 minutes.`);
+      const P = presetOf(url);
+      camMsg("", `Camera image ${img.naturalWidth}×${img.naturalHeight}, loaded ${hmL(st.imgAt)}, kept up to date every 2 minutes.${P && P.note ? " Alignment " + P.note + "." : ""}`);
       if (st.on) draw();
     };
     img.onerror = () => {
@@ -392,6 +416,82 @@
     img.src = url + (url.includes("?") ? "&" : "?") + "_sb=" + Date.now();   // never an old copy
     clearInterval(st.refresh);
     st.refresh = setInterval(() => { if (st.cam.on && !document.hidden) camFetch(); }, 120000);
+  }
+
+  /* ---- lining the image up from a frame of yours (js/camfit.js) ------------------------ */
+  // the frame's time from its file name (2026-08-21 02-47-39, 20261210194500, ...), read as the site's local time;
+  // else the file's own date
+  function fitTimeFrom(file) {
+    const m = /(20\d\d)[-_./]?(\d\d)[-_./]?(\d\d)[ _T.-]*(\d\d)[-_.:h]?(\d\d)[-_.:m]?(\d\d)/.exec(file.name);
+    if (m && +m[2] >= 1 && +m[2] <= 12 && +m[3] >= 1 && +m[3] <= 31 && +m[4] < 24 && +m[5] < 60 && +m[6] < 60)
+      return { v: `${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${m[6]}`, from: "its file name" };
+    return { v: fmtISO(file.lastModified || Date.now()), from: "the file's date" };
+  }
+  function fitMsg(cls, html) { const m = $("camFitMsg"); m.className = "cam-msg" + (cls ? " " + cls : ""); m.innerHTML = html; }
+  function fitDrop() { st.preview = null; st.fit = null; if ($("camFitAct")) $("camFitAct").hidden = true; }
+  function fitFile(file) {
+    if (!file || !/^image\//.test(file.type || "image/")) { fitMsg("bad", "That isn't an image."); return; }
+    const url = URL.createObjectURL(file), img = new Image();
+    img.onload = () => {
+      st.fitImg = img; st.fitName = file.name;
+      const t = fitTimeFrom(file);
+      $("camFitTime").value = t.v; $("camFitGo").disabled = false;
+      $("camFitName").textContent = `${file.name} · ${img.naturalWidth}×${img.naturalHeight}`;
+      fitMsg("", `Time taken from ${t.from}: check it against the time printed on the frame, in the site's local time (${esc(siteZone)}), and correct it if needed. Then <b>Fit</b>.`);
+    };
+    img.onerror = () => fitMsg("bad", "This image can't be read.");
+    img.src = url;
+  }
+  function fitRun() {
+    const img = st.fitImg; if (!img) return;
+    const tMs = parseISO($("camFitTime").value), lat = +$("lat").value, lon = +$("lon").value;
+    const sun = sunAlt(new Date(tMs), siteCtx(lat, lon));
+    if (sun > -6) { fitMsg("bad", `At ${esc($("camFitTime").value.replace("T", " "))} (${esc(siteZone)}) the Sun was ${sun > 0 ? "up" : "only " + (-sun).toFixed(0) + "° below the horizon"}: a frame of the night sky is needed. Check the date and time.`); return; }
+    // a large frame is fitted at up to 1000 px: the result is in fractions of the image, the same at any size
+    const s = Math.min(1, 1000 / Math.max(img.naturalWidth, img.naturalHeight)), w = Math.round(img.naturalWidth * s), h = Math.round(img.naturalHeight * s);
+    const cv = document.createElement("canvas"); cv.width = w; cv.height = h;
+    const cx = cv.getContext("2d", { willReadFrequently: true }); cx.drawImage(img, 0, 0, w, h);
+    fitMsg("", "finding the stars and the camera…");
+    $("camFitGo").disabled = true;
+    setTimeout(() => {
+      let r;
+      try {
+        const date = new Date(tMs);
+        r = CamFit.run(cx.getImageData(0, 0, w, h), { stars: STARS, altaz: (ra, de) => {
+          const p = precessOnly(ra / 15, de, date), a = altOfRaw(p.ra_h, p.dec, date, lat, lon);
+          return [a + refraction(a), azOfRaw(p.ra_h, p.dec, date, lat, lon)]; } });
+      } catch (e) { r = { ok: false, why: "error", err: e.message }; }
+      $("camFitGo").disabled = false;
+      fitShow(r, tMs);
+    }, 30);
+  }
+  function fitShow(r, tMs) {
+    const L = { equidistant: "equidistant", equisolid: "equal-area (equisolid)", stereographic: "stereographic" };
+    if (!r.ok && r.why !== "weak") {
+      fitMsg("bad", r.why === "few" ? `Only ${r.det} star-like points on this frame: a clear night, with the stars sharp, is needed.`
+        : r.why === "error" ? "The fit failed: " + esc(r.err || "")
+        : `No camera geometry puts the bright stars on this frame's ${r.det} star-like points. Clouds or haze may hide too many stars; or check the time `
+          + `(the one printed on the frame, in the site's local time, ${esc(siteZone)}), that the frame is from a camera at this site, and that it holds the whole image and nothing else.`);
+      fitDrop(); return;
+    }
+    st.fit = r;
+    st.preview = { img: st.fitImg, t: tMs, C: { cx: r.cx, cy: r.cy, r: r.r, rot: r.rot, flip: r.flip, lens: r.lens } };
+    $("camFitAct").hidden = false;
+    const pct = (v) => (v * 100).toFixed(1) + "%";
+    fitMsg(r.ok ? "" : "bad", `${r.ok ? "" : "<b>A weak fit, on few stars: check on the view that the rings sit on stars before using it.</b> "}`
+      + `<b>${r.n} stars</b> matched (${r.altMin.toFixed(0)}° to ${r.altMax.toFixed(0)}° high), ${r.rms.toFixed(2)} px rms (${r.rmsDeg.toFixed(2)}°) on the frame${r.w < (st.fitImg.naturalWidth || r.w) ? ` fitted at ${r.w} px wide` : ""}: `
+      + `zenith at ${pct(r.cx)}, ${pct(r.cy)} of the image, horizon radius ${pct(r.r)} of its width, rotation ${r.rot.toFixed(1)}°, ${r.flip ? "mirrored" : "not mirrored"}, ${L[r.lens]} lens. `
+      + `The sky view shows the frame at ${hmL(tMs)} with the bright stars on it: <b>Use it</b> keeps this alignment for the camera.`
+      + `<br><span class="hint">${r.names.slice(0, 12).map(esc).join(", ")}${r.names.length > 12 ? ", …" : ""} · ${(r.ms / 1000).toFixed(1)} s</span>`);
+    if (!st.on) setVis("sky"); else draw();
+    $("skyWrap").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+  function fitUse() {
+    const r = st.fit; if (!r) return;
+    Object.assign(st.cam, { cx: r.cx, cy: r.cy, r: r.r, rot: +r.rot.toFixed(2), flip: r.flip, lens: r.lens });
+    camSave(); fitDrop(); camUI();
+    fitMsg("", `Alignment kept for this camera (from ${esc(st.fitName || "your frame")}, ${r.n} stars, ${r.rmsDeg.toFixed(2)}° rms).`);
+    draw();
   }
 
   /* ---- wiring ---------------------------------------------------------------- */
@@ -431,8 +531,15 @@
     $("skyZout").addEventListener("click", () => zoomTo(st.zoom / 2));
     $("skyZ1").addEventListener("click", () => { st.pan = [0, 0]; zoomTo(1); });
     $("camMouse").addEventListener("change", () => { if (st.on) draw(); });
-    $("camPreset").innerHTML = '<option value="">known cameras…</option>'
-      + Object.keys(PRESETS).map((k) => `<option value="${k}">${esc(PRESETS[k].name)}</option>`).join("");
+    $("camFitPick").addEventListener("click", () => $("camFitFile").click());
+    $("camFitFile").addEventListener("change", (e) => { const f = e.target.files[0]; e.target.value = ""; if (f) fitFile(f); });
+    const box = $("camFit");
+    box.addEventListener("dragover", (e) => { e.preventDefault(); box.classList.add("drop"); });
+    box.addEventListener("dragleave", () => box.classList.remove("drop"));
+    box.addEventListener("drop", (e) => { e.preventDefault(); box.classList.remove("drop"); const f = e.dataTransfer.files[0]; if (f) fitFile(f); });
+    $("camFitGo").addEventListener("click", fitRun);
+    $("camFitUse").addEventListener("click", fitUse);
+    $("camFitNo").addEventListener("click", () => { fitDrop(); fitMsg("", "Fit discarded: the camera keeps its alignment."); draw(); });
     $("camPreset").addEventListener("change", () => {
       const P = PRESETS[$("camPreset").value]; if (!P) return;
       Object.assign(st.cam, { url: P.url, on: true, cx: P.cx, cy: P.cy, r: P.r, rot: P.rot, flip: P.flip, lens: P.lens, w: P.w, h: P.h });
@@ -457,7 +564,7 @@
     $("camFlip").addEventListener("change", () => { st.cam.flip = $("camFlip").checked; camSave(); camFields(); draw(); });
     $("camStars").addEventListener("change", () => { st.cam.stars = $("camStars").checked; camSave(); draw(); });
     $("camReset").addEventListener("click", () => {
-      const P = Object.values(PRESETS).find((q) => q.url === st.cam.url);      // a known camera: back to its measured alignment
+      const P = presetOf(st.cam.url);      // a known camera: back to its measured alignment
       Object.assign(st.cam, P ? { cx: P.cx, cy: P.cy, r: P.r, rot: P.rot, flip: P.flip, lens: P.lens }
         : { cx: CAM_DEF.cx, cy: CAM_DEF.cy, r: CAM_DEF.r, rot: 0, flip: false, lens: "equidistant" });
       st.cam.op = CAM_DEF.op; camSave(); camUI(); draw(); });
@@ -465,6 +572,6 @@
     let v = "plot"; try { v = localStorage.getItem(VIS_STORE) || "plot"; } catch (e) { /* none kept */ }
     if (v === "sky") setVis("sky");
   }
-  window.SkyView = { update, markMs, stars: STARS };
+  window.SkyView = { update, markMs, stars: STARS, presets: PRESETS };
   init();
 })();
