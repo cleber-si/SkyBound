@@ -51,7 +51,7 @@
   html.night .sw-sec{background:repeating-linear-gradient(135deg,#7a7a7a 0 2px,#363636 2px 4px)}
   html.night .sw-none{background:radial-gradient(circle,#707070 0 1px,#151515 1.4px) 0 0/4px 4px}
   html.night .sw-shade{background:#a8a8a8;height:4px;width:14px;border-radius:2px}
-  .n-only{display:none} html.night .n-only{display:inline} html.night .d-only{display:none}
+  .n-only,.tl-legend .n-only{display:none} html.night .n-only,html.night .tl-legend .n-only{display:inline} html.night .d-only,html.night .tl-legend .d-only{display:none}
   html.night .am-wrap{filter:invert(1)}   /* drawn with a night palette: dark daytime, light words */
   html.night::after{content:"";position:fixed;inset:0;background:#ff0000;mix-blend-mode:multiply;pointer-events:none;z-index:2147483647}
 
@@ -142,7 +142,31 @@
   .obs-rem a{color:var(--grey)}
   .obs-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px 22px;margin-bottom:12px}
   @media(max-width:700px){.obs-grid{grid-template-columns:minmax(0,1fr)}}
-  .vis-btns{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+  .vis-btns{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;align-items:center}
+  .vis-tabs button{padding:4px 12px;font-size:12px}
+  /* the sky view: the whole sky over the site, at a time chosen on its own bar */
+  .sky-only{display:none!important}
+  #visCard.vis-sky .sky-only{display:inline-flex!important} #visCard.vis-sky .am-only{display:none!important}
+  .sky-wrap{margin-top:10px}
+  .sky-ctl{display:flex;align-items:center;gap:8px 10px;flex-wrap:wrap;margin-bottom:6px}
+  .sky-ctl input[type=range]{flex:1;min-width:180px}
+  .sky-time{font-family:var(--mono);font-size:13px;min-width:44px;font-weight:600;color:var(--ink)}
+  .sky-sync{display:inline-flex;flex-direction:row;align-items:center;gap:6px;font-size:12.5px;color:var(--grey)}
+  .sky-box{position:relative;display:flex;justify-content:center}
+  #skyCv{display:block;max-width:100%;cursor:crosshair}
+  #skyTip{position:absolute;display:none;pointer-events:none;background:#0F172A;color:#fff;font-size:12px;line-height:1.45;padding:6px 9px;border-radius:7px;white-space:nowrap;z-index:3}
+  #skyTip b{font-family:var(--mono)}
+  .sky-note{font-size:12px;color:var(--grey);text-align:center;margin-top:4px;min-height:17px}
+  .sky-cam{margin-top:8px;border-top:1px solid var(--line);padding-top:8px}
+  .sky-cam summary{cursor:pointer;font-size:12.5px;font-weight:600;color:var(--ink)}
+  .cam-row{display:flex;gap:8px;margin-top:8px} .cam-row input{flex:1;min-width:0;font-size:13px}
+  .cam-msg{font-size:12px;color:var(--grey);margin-top:6px;line-height:1.45}
+  .cam-msg.bad{color:var(--red)}
+  .cam-align{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:6px 18px;margin-top:10px}
+  .cam-help{grid-column:1/-1;font-size:12px;color:var(--grey)}
+  .cam-chk{flex-direction:row;align-items:center;gap:6px}
+  .cam-vals{grid-column:1/-1;font-family:var(--mono);font-size:11.5px;color:var(--grey-2)}
+  html.night .sky-box{filter:invert(1)}   /* drawn with night colours: the sky stays dark */
   /* narrower screens: the sidebar's boxes go on top, and a slim bar keeps the status in sight */
   @media(max-width:1099px){
     .layout,.layout.folded{display:flex;flex-direction:column;align-items:stretch;gap:0}
@@ -448,7 +472,7 @@
     <div class="sub">Where the mount can go — <em>anytime, anywhere</em>.</div>
   </div>
   <div class="hdr-right">
-    <div class="ver">v1.6.1</div>
+    <div class="ver">v1.7.0</div>
     <div class="sig">By <strong>Cleber Silva</strong> · UFC/MALTED · <a href="https://github.com/cleber-si/skybound" target="_blank" rel="noopener">source</a></div>
   </div>
 </header>
@@ -618,10 +642,14 @@
     </details>
   </section>
 
-  <section class="card">
+  <section class="card" id="visCard">
     <div class="card-head">
       <h2>Visibility<span class="vis-date" id="visDate"></span></h2>
       <span class="vis-btns">
+      <span class="tabs vis-tabs" role="tablist" aria-label="plot or sky view">
+        <button type="button" id="visPlot" class="on" role="tab" aria-selected="true">Plot</button>
+        <button type="button" id="visSky" role="tab" aria-selected="false">Sky</button>
+      </span>
       <button class="btn-ghost btn-sm" id="shadeBtn" type="button" aria-pressed="true">Darkness shading: on</button>
       <button class="btn-ghost btn-sm" id="toggleWins" type="button" aria-controls="windows" aria-expanded="false">Show list</button>
       </span>
@@ -634,6 +662,39 @@
       <canvas id="amOverlay"></canvas>
       <div id="amTip"></div>
     </div>
+    <div class="sky-wrap" id="skyWrap" hidden>
+      <div class="sky-ctl">
+        <button type="button" class="btn-ghost btn-sm" id="skyPlay" title="play the night" aria-label="play the night">▶</button>
+        <input type="range" id="skyT" min="0" max="1440" step="1" value="0" aria-label="time on the sky view">
+        <span class="sky-time" id="skyTime">—</span>
+        <button type="button" class="btn-ghost btn-sm" id="skyNow" title="the page's date and time">page time</button>
+        <label class="sky-sync" title="when ticked, the time bar moves the page's date and time (status, timers and the comparison field follow); when not, it only moves this view, marked ▼ on the pointing bar">
+          <input type="checkbox" id="skySync"> move the page's date &amp; time</label>
+      </div>
+      <div class="sky-box"><canvas id="skyCv"></canvas><div id="skyTip"></div></div>
+      <div class="sky-note" id="skyNote"></div>
+      <details class="sky-cam" id="skyCam">
+        <summary>All-sky camera image</summary>
+        <div class="cam-row">
+          <input type="url" id="camUrl" placeholder="the camera image's address (https://…/image.jpg)" aria-label="all-sky camera image address" autocomplete="off">
+          <button type="button" class="btn-ghost btn-sm" id="camShow">Show</button>
+          <button type="button" class="btn-ghost btn-sm" id="camHide" hidden>Hide</button>
+        </div>
+        <div class="cam-msg" id="camMsg">The camera image goes under the sky view, kept up to date every 2 minutes. Each telescope keeps its own camera, in this browser.</div>
+        <div class="cam-align" id="camAlign" hidden>
+          <div class="cam-help">Line the image up with the bright stars drawn on the view (on a clear night): the centre of the image's sky, its horizon, North, and the mirror if East and West are swapped.</div>
+          <label>Centre ← →<input type="range" id="camCx" min="0" max="1" step="0.002"></label>
+          <label>Centre ↑ ↓<input type="range" id="camCy" min="0" max="1" step="0.002"></label>
+          <label>Horizon size<input type="range" id="camR" min="0.1" max="0.8" step="0.002"></label>
+          <label>Rotation<input type="range" id="camRot" min="-180" max="180" step="0.5"></label>
+          <label>Opacity<input type="range" id="camOp" min="0.1" max="1" step="0.05"></label>
+          <label class="cam-chk"><input type="checkbox" id="camFlip"> mirror (East ↔ West)</label>
+          <label class="cam-chk"><input type="checkbox" id="camStars" checked> bright stars</label>
+          <span class="cam-vals" id="camVals"></span>
+          <button type="button" class="btn-ghost btn-sm" id="camReset">reset the alignment</button>
+        </div>
+      </details>
+    </div>
     <div class="tl-legend">
       <span><i class="dot sw sw-vis"></i>Pointable</span>
       <span><i class="dot sw sw-sec"></i>Security zone</span>
@@ -643,12 +704,16 @@
     </div>
     <div class="tl-legend">
       <span class="tgt-leg" id="amTgtLegend"><span><i class="dot" style="background:var(--sky)"></i>Target</span></span>
-      <span><i class="dot" style="background:var(--moon)"></i>Moon</span>
-      <span><i class="ln" style="border-color:#e8833a"></i>sunset · sunrise</span>
-      <span><i class="ln dash" style="border-color:#8a9bc0"></i>dusk · dawn (dark limit)</span>
-      <span><i class="dot" style="background:#0e1f33"></i>Night / twilight</span>
-      <span><i class="dot" style="background:#6078d2"></i>Moonlight</span>
-      <span style="margin-left:auto">click a target's name to select it · hover for a readout · now &#9650;</span>
+      <span class="am-only"><i class="dot" style="background:var(--moon)"></i>Moon</span>
+      <span class="am-only"><i class="ln" style="border-color:#e8833a"></i>sunset · sunrise</span>
+      <span class="am-only"><i class="ln dash" style="border-color:#8a9bc0"></i>dusk · dawn (dark limit)</span>
+      <span class="am-only"><i class="dot" style="background:#0e1f33"></i>Night / twilight</span>
+      <span class="am-only"><i class="dot" style="background:#6078d2"></i>Moonlight</span>
+      <span class="am-only" style="margin-left:auto">click a target's name to select it · hover for a readout · now &#9650;</span>
+      <span class="sky-only"><i class="dot" style="background:#d9dde6;box-shadow:inset -3px 0 0 #2a2f3a"></i>Moon (lit part)</span>
+      <span class="sky-only"><i class="dot sw-shade" style="background:rgba(226,161,35,.45)"></i>security zone</span>
+      <span class="sky-only"><i class="dot" style="background:rgba(192,57,43,.45)"></i>past the limit</span>
+      <span class="sky-only" style="margin-left:auto">North up, East left (looking up) · click a dot to select it</span>
     </div>
   </section>
 
@@ -1430,6 +1495,7 @@ function renderSky(refMs,lat,lon,why){
   const ticks=hourTicks(cw.base,cw.end);
   drawTimeline(cw.base,cw.end,[],darkIntervals(ctx,cw.base,cw.end),refMs,ticks);
   drawAirmass({base:cw.base,end:cw.end,samples:[]},refMs,ticks,ctx,tgtCurves(lat,lon,refMs,cw.base,cw.end),null);
+  if(window.SkyView) SkyView.update({cw,refMs,lat,lon});
   if(liveMode){ tickTimer=setInterval(()=>{ const now=Date.now(); $("when").value=fmtISO(now); fillSky(now,ctx,why); },1000);
     refreshTimer=setInterval(render,30000); }
   if(typeof Field!=="undefined") Field.onRender();
@@ -1541,6 +1607,7 @@ function render(){
   const ticks=hourTicks(cw.base,cw.end);
   drawTimeline(cw.base,cw.end,ptIv,darkIv,refMs,ticks);
   drawAirmass(chart,refMs,ticks,ctx,tgtCurves(lat,lon,refMs,cw.base,cw.end),tgtActive());
+  if(window.SkyView) SkyView.update({cw,refMs,lat,lon});
   if(liveMode){ tickTimer=setInterval(updateNow,1000); refreshTimer=setInterval(render,30000); }
   if(typeof Field!=="undefined") Field.onRender();
 }
@@ -1561,7 +1628,10 @@ const rgb=c=>"rgb("+c[0]+","+c[1]+","+c[2]+")";
 // The pointing bar. Night vision turns every colour into a shade of red, and green, amber and red
 // come out alike; so at night the levels are drawn as greys of different brightness with
 // textures, and the darkness (a grey layer by day) becomes a stripe under the bar, lit where it is dark.
+let TL_ARGS=null;
+function redrawTimeline(){ if(TL_ARGS) drawTimeline(...TL_ARGS); }   // the sky view's time moved: only its mark changes
 function drawTimeline(base,end,ptIv,darkIv,refMs,ticks){
+  TL_ARGS=[base,end,ptIv,darkIv,refMs,ticks];
   const NV=document.documentElement.classList.contains("night");
   const {g,W,H}=setupCanvas($("timeline"),NV?50:44);
   const padL=PADL, padR=W-PADR_OFF, span=end-base, x=t=>padL+(t-base)/span*(padR-padL);
@@ -1586,6 +1656,9 @@ function drawTimeline(base,end,ptIv,darkIv,refMs,ticks){
   ticks.forEach(t=>{ const px=x(t); g.fillStyle=NV?"#5c5c5c":"#c3ccd8"; g.fillRect(px,top,1,barH+below);
     g.fillStyle=NV?"#9a9a9a":"#5b6b7d"; g.textAlign=px<padL+14?"left":px>padR-14?"right":"center"; g.fillText(pad(lp(t).getUTCHours())+"h",px,H-3); });
   const nt=refMs; if(nt>=base&&nt<=end){ g.fillStyle=NV?"#ededed":"#0e1f33"; g.fillRect(x(nt)-1,top-3,2,barH+6); }
+  const sm=window.SkyView?SkyView.markMs():null;            // the sky view's own time: a small ▼ above the bar
+  if(sm!=null&&sm>=base&&sm<=end){ const px=x(sm); g.fillStyle=NV?"#d0d0d0":"#2f6fb0";
+    g.beginPath(); g.moveTo(px-5,0); g.lineTo(px+5,0); g.lineTo(px,top+4); g.closePath(); g.fill(); g.fillRect(px-0.5,top,1,barH); }
 }
 // times the Sun crosses altitude h (degrees) between base and end: [{t, rising}]
 function sunCrossings(ctx,base,end,h){ const out=[]; let t0=base, a0=sunAlt(new Date(base),ctx)-h;
@@ -1936,10 +2009,11 @@ miniShow();
 newHint();
 render();
 </script>
-<script src="js/lookup.js?v=1.6.1"></script>
-<script src="js/fov.js?v=1.6.1"></script>
-<script src="js/hips.js?v=1.6.1"></script>
-<script src="js/engine.js?v=1.6.1"></script>
-<script src="js/field.js?v=1.6.1"></script>
+<script src="js/lookup.js?v=1.7.0"></script>
+<script src="js/fov.js?v=1.7.0"></script>
+<script src="js/hips.js?v=1.7.0"></script>
+<script src="js/engine.js?v=1.7.0"></script>
+<script src="js/field.js?v=1.7.0"></script>
+<script src="js/sky.js?v=1.7.0"></script>
 </body>
 </html>
