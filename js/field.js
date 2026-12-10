@@ -598,7 +598,11 @@ const Field = (() => {
         drawGeneric(genericFrom(null));
       }
       else if (e.message === "TIMEOUT") showError("s4field did not answer within 3 minutes (a slow catalogue download?). Try again.");
-      else showError(esc(e.message).replace(/\n/g, "<br>"));
+      else {                             // s4field couldn't rank this field: still show the footprint on the sky
+        st.key = key; st.computed = true; st.lastTarget = fieldTarget();
+        drawGeneric(genericFrom(null));
+        showError(esc(e.message).replace(/\n/g, "<br>") + "<br><span class=\"hint\">The field is drawn centred on the target, without comparison stars.</span>");
+      }
     } finally {
       st.busy = false;
       el("fGo").disabled = false;
@@ -956,7 +960,7 @@ const Field = (() => {
         (channel 2, raw orientation).<br>
         ${blank ? "" : basic ? "Ranked by brightness only." : `t_exp ${esc(texp)} · airmass ${Number(s.airmass).toFixed(2)} · Moon ${esc(s.moon)}.`}
         Epoch ${t.epoch.toFixed(2)}. <span style="color:var(--grey-2)">${esc(js.catalogue.note)}</span></div>`;
-    const alarm = js.warnings.filter((w) => /outside the field|No usable comparison|^No Gaia star within/.test(w));
+    const alarm = js.warnings.filter((w) => /outside the field|No usable comparison|^No Gaia star within|^No pointing keeps/.test(w));
     el("fError").innerHTML = alarm.map((w) => `<div class="${/outside the field/.test(w) && p.target_inside === false ? "fld-err" : "warn fld-warn"}">${esc(w)}</div>`).join("");
     el("fNotes").innerHTML = js.warnings.length
       ? `<details class="rep"><summary>Notes: ${js.warnings.map(noteLabel).join(" · ")}</summary>`

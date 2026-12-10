@@ -11,7 +11,8 @@ Cleaning:
 - sites already in SkyBound's list are not repeated (their astropy names join the search words);
 - legacy time-zone names become canonical IANA ones, and a few wrong zones are corrected
   (Arizona keeps no summer time; Mexico has none since 2022);
-- every zone is checked against the longitude (standard offset within 2.5 h of longitude/15).
+- every zone is checked against the longitude (standard offset within 2.5 h of longitude/15);
+- heights astropy gets wrong are replaced (HEIGHT below, with the source).
 The page's own list stays in index.html, as the fallback when js/sites.js is missing.
 """
 import json, re, sys, os, urllib.request
@@ -33,6 +34,9 @@ LEGACY = {"US/Mountain": "America/Denver", "US/Pacific": "America/Los_Angeles", 
 FIX = {"spm": "America/Tijuana",          # San Pedro Martir, Baja California (keeps US summer time)
        "tona": "America/Mexico_City"}     # Tonantzintla, Puebla (no summer time since 2022)
 ARIZONA = lambda lat, lon: 31.3 <= lat <= 37.0 and -114.8 <= lon <= -109.05
+# heights astropy gets wrong, with the source used instead
+HEIGHT = {"tona": 2100}                   # astropy: 0 m. UNAM's OAN-Tonantzintla page: 2100 m
+                                          # (https://astronomia.unam.mx/oan-tonantzintla/); Wikipedia gives 2166 m
 NAMES = {"alma": "Atacama Large Millimeter Array (ALMA)", "gbt": "Green Bank Telescope (GBT)", "vla": "Very Large Array (VLA)"}
 
 def ours():
@@ -76,7 +80,7 @@ def main():
             problems.append(f"{key}: {zone} vs longitude {lon}")
         name = NAMES.get(key, v["name"])
         words = sorted({key, *v.get("aliases", [])} - {name})
-        out.append([country_of(zone), name, lat, lon, round(v["elevation"]), zone, " | ".join(words)])
+        out.append([country_of(zone), name, lat, lon, HEIGHT.get(key, round(v["elevation"])), zone, " | ".join(words)])
     for g, name, lat, lon, h, zone, _ in out[:len(head)]:
         if abs(std_offset(zone) - lon / 15) > 2.5:
             problems.append(f"{name}: {zone} vs longitude {lon}")

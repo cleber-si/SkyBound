@@ -12,7 +12,7 @@ For one target it reports:
 
 Since 0.13 it also ranks comparison stars for **any other instrument** whose field of view SkyBound has loaded (an Aladin FoV file or its New FoV form), in basic mode and one band: section 12b.
 
-Version 0.18.1 · By Cleber Silva · UFC/MALTED
+Version 0.18.2 · By Cleber Silva · UFC/MALTED
 
 ---
 
@@ -611,6 +611,7 @@ The network resolvers are tested with mocked responses, so the suite runs offlin
 
 ## 14. Version history
 
+- **0.18.2** (2026-12-10): when no pointing keeps the target and its comparison stars inside the field with the edge margin (an extended or very bright target such as M42, or a crowded field), SPARC4's field is centred on the target with no comparison stars and a warning, as a loaded FoV already was, instead of an error that left the page without a field.
 - **0.18.1** (2026-12-09): through the helper (and in the browser) a cached star list no longer says "--refresh to download again": SkyBound has no control that does that. The command line still says it.
 - **0.18.0** (2026-11-26): the helper's `/api/field` and `/api/cone` take `pos=ra,dec` (degrees, J2000) with the target's name: the position SkyBound already found (reference tables, an earlier lookup), so the name is not looked up again. A position saved with a cached cone still wins. `obtain_field(..., known=Resolution)` does the same from Python.
 - **0.17.0** (2026-11-24): after the ESA archive cannot be reached (`ArchiveUnreachable`, including a connection lost while a job runs, which used to escape as a plain network error instead of falling back to GAVO), `auto` skips it for `ESA_RETRY_AFTER` (30 min; 12 h in the browser), new cones come straight from GAVO and background upgrades wait. `Api.status()` reports `esa_down_until`.

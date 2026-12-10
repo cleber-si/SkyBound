@@ -76,7 +76,7 @@ window.SB_SITES = [
  ["Spain", "Observatorio Astrofisico de Javalambre", 40.04202, -1.01608, 1956, "Europe/Madrid", "OAJ"],
  ["Argentina", "Observatorio Astronomico de La Plata", -34.90847, -57.93272, 16, "America/Argentina/Buenos_Aires", "La Plata Astronomical Observatory | OALP | oalp"],
  ["Mexico", "Observatorio Astronomico Nacional, San Pedro Martir", 31.02917, -115.48694, 2830, "America/Tijuana", "spm"],
- ["Mexico", "Observatorio Astronomico Nacional, Tonantzintla", 19.03278, -98.31389, 0, "America/Mexico_City", "tona"],
+ ["Mexico", "Observatorio Astronomico Nacional, Tonantzintla", 19.03278, -98.31389, 2100, "America/Mexico_City", "tona"],
  ["Spain", "Observatorio Astronomico Ramon Maria Aller, Santiago de Compostela", 42.87594, -8.55545, 240, "Europe/Madrid", "OARMA | Observatorio Ramon Maria Aller"],
  ["Chile", "Observatorio Cerro Armazones", -24.59867, -70.20128, 2817, "America/Santiago", "Cerro Armazones Observatory | OCA | oca"],
  ["Chile", "Observatorio Ckoirama", -24.08933, -69.93062, 965, "America/Santiago", "Ckoirama | Ckoirama Observatory | ckoirama"],

@@ -1045,7 +1045,7 @@ class TestServe(unittest.TestCase):
         self.assertIn(b"SkyBound", body)
         code, ctype, _ = self.raw("/js/field.js")
         self.assertEqual((code, ctype.split(";")[0]), (200, "text/javascript"))
-        self.assertEqual(self.raw("/js/field.js?v=1.9.0")[0], 200)          # the page asks with ?v=
+        self.assertEqual(self.raw("/js/field.js?v=1.9.1")[0], 200)          # the page asks with ?v=
         # nothing outside the folder, no hidden files, no unknown types
         for bad in ("/../../etc/passwd", "/%2e%2e/%2e%2e/etc/passwd", "/.git/config", "/s4field/s4field.pyc"):
             self.assertEqual(self.raw(bad)[0], 404, bad)
@@ -1440,6 +1440,22 @@ def _cone(ra0, dec0, hole=60.0, seed=3, n_stars=400):
     t["V"], t["V_source"] = F.johnson_v(t)
     t.meta["has_pm"] = True
     return t
+
+
+class TestNoPlace(unittest.TestCase):
+    """0.18.2: when no pointing keeps the target inside with the margin (M42, a huge margin),
+    the field is centred on the target with a warning, not refused."""
+
+    def test_centred_with_a_warning(self):
+        ra0, dec0 = 136.7167, 8.0
+        tab = _cone(ra0, dec0, hole=0.0)
+        k = int(np.argmin(np.hypot(*F.tangent_offsets(np.array(tab["ra"]), np.array(tab["dec"]), ra0, dec0))))
+        res = F.run(tab, float(tab["ra"][k]), float(tab["dec"][k]), F.Settings(basic=True, edge_margin=400), epoch=2026.86)
+        self.assertTrue(res.best["no_place"])
+        self.assertEqual((res.best["dE"], res.best["dN"]), (0.0, 0.0))
+        self.assertTrue(all(v.size == 0 for v in res.comps.values()))
+        out = F.result_json(res)
+        self.assertTrue(any(w.startswith("No pointing keeps the target") for w in out["warnings"]))
 
 
 class TestBlankPosition(unittest.TestCase):

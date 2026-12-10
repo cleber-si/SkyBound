@@ -314,6 +314,7 @@
     if (!sky) stop();
     try { localStorage.setItem(VIS_STORE, mode); } catch (e) { /* this visit only */ }
     if (sky) update();
+    else if (typeof render === "function") render();   // the plot was hidden: drawn again at its width
     if (typeof redrawTimeline === "function") redrawTimeline();
   }
   function init() {

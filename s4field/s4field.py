@@ -36,7 +36,7 @@ By Cleber Silva · UFC/MALTED
 
 from __future__ import annotations
 
-__version__ = "0.18.1"
+__version__ = "0.18.2"
 
 import argparse
 import copy
@@ -235,6 +235,9 @@ WHERE 1 = CONTAINS(POINT('ICRS', ra, dec),
 CONE_RADIUS = 0.27      # [deg] SPARC4: the field, the guider annulus and room for offsets
 CONE_RADIUS_MAX = 1.0   # [deg] the largest cone downloaded for a loaded FoV
 
+NO_PLACE_NOTE = ("No pointing keeps the target and its comparison stars inside the field with the {m:g}\" edge "
+                 "margin (an extended or very bright target, or a crowded field, can do this): the field is "
+                 "centred on the target, with no comparison stars.")
 LITE_CAVEAT = ("reduced catalogue (Gaia DR3 lite, GAVO): g,r,i,z from BP-RP colour relations "
                "(~0.015 mag); no Gaia variability or non-single-star flags, so check the "
                "comparison stars for variability yourself")
@@ -1399,11 +1402,12 @@ def run(tab, target_ra, target_dec, s: Settings, compare=(), match_radius=2.0,
         ge, gn = np.meshgrid(g, g)
     if at is None:
         score = _robust(ge, gn, *args)
-    if np.all(np.isnan(score)):
-        if geometry is None:
-            raise ValueError("The target cannot be placed inside the field with this margin.")
-        # a loaded FoV smaller than its margins (an IFU), or the target never on a
-        # detector: the field centred on the target, with no comparison stars
+    no_place = bool(np.all(np.isnan(score)))
+    if no_place:
+        # no pointing keeps the target (and comparison stars) inside with this margin: an
+        # extended or very bright target, a crowded field, a FoV smaller than its margins (an
+        # IFU), or the target never on a detector. The field centred on the target, no
+        # comparison stars, and a warning -- never a refusal: the field is still worth seeing
         ge, gn, score = np.array([[0.0]]), np.array([[0.0]]), np.array([[np.inf]])
 
     # best: lowest robust score. Usually a plateau of equal scores (the same
@@ -1437,7 +1441,7 @@ def run(tab, target_ra, target_dec, s: Settings, compare=(), match_radius=2.0,
         ve, vn = _twin(s)
         t_in = t_in & _inside(common, np.array(-ce + ve), np.array(-cn + vn), s.edge_margin)
     best = {"dE": ce, "dN": cn, "ra": cra, "dec": cdec, "target_inside": bool(np.all(t_in)),
-            "eta_robust": float(smin), "plateau_depth": float(depth.max()),
+            "eta_robust": float(smin), "plateau_depth": float(depth.max()), "no_place": no_place,
             "eta_nominal": float(_eta(np.array(ce), np.array(cn), *args)),
             "eta_bands": _eta_bands(ce, cn, args),
             "target_pixel": {b: (float(t_pix[b][0][0]), float(t_pix[b][1][0])) for b in t_pix}}
@@ -2788,6 +2792,8 @@ def result_json(res: Result):
         warnings.append(LITE_CAVEAT)
     if t["contaminated"]:
         warnings.append("The target itself lies on a readout trail of a brighter star.")
+    if b.get("no_place") and not blank:
+        warnings.append(NO_PLACE_NOTE.format(m=s.edge_margin))
     if blank:
         pass                                     # no target star: nothing more to say
     elif not b.get("target_inside", True):
