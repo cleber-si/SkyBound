@@ -60,6 +60,8 @@ The page opens without a target: the plot shows the night and the Moon until you
    - **The sky view is interactive:** drag to pan, scroll or +/− to zoom, double-click to recentre. Drag the gold field to try another pointing; it is scored when you let go, and turns red if the target falls off it. Drag the blue guider box around its circle to pick the guide star; the Guider Setup angle and the star in the box update as you go. *Recommended* puts both back. *Centre* puts the field centre on the target (offset 0, 0) and scores that pointing. *Best guide star* (shown once the guider has been moved by hand) puts the guider back on the best guide star for the pointing on screen, without moving the field.
    - **Readable on any image.** When the image under the view is bright, as in crowded fields such as the LMC, SkyBound measures its brightness from the pixels and dims it by that much (*Dimmed (auto)*), so the overlay keeps its colours and the legend stays true. Click the button to turn the dimming off or on.
 
+**Local time.** Every telescope in the list has its time zone (for example `America/Santiago`), so local times follow summer time where the site has it, with the rules kept by your browser. A custom site keeps the time zone of the last telescope chosen.
+
 The page remembers the telescope, the instrument, the loaded FoV files, the comparison-field settings, the target list (with its order), the pointing limits, night vision, the darkness shading and a folded sidebar in this browser.
 
 ### Instruments: SPARC4 and any other

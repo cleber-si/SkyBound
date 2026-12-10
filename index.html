@@ -448,7 +448,7 @@
     <div class="sub">Where the mount can go — <em>anytime, anywhere</em>.</div>
   </div>
   <div class="hdr-right">
-    <div class="ver">v1.6.0</div>
+    <div class="ver">v1.6.1</div>
     <div class="sig">By <strong>Cleber Silva</strong> · UFC/MALTED · <a href="https://github.com/cleber-si/skybound" target="_blank" rel="noopener">source</a></div>
   </div>
 </header>
@@ -868,7 +868,7 @@
       <b>Coordinate reduction.</b> Default is <em>precession only</em> (IAU 1976), the mean place of date that mount control systems apply — arcsecond-accurate and shown explicitly (J2000 → of date + offset). Full apparent place (adding nutation and aberration) and "none" are available in the dropdown.<br>
       <b>Two timers.</b> <em>Time to limit</em> is the mount's pointing limit alone (comparable to a mount’s own time-to-limit, shown even in daylight); <em>Observable</em> folds in darkness.<br>
       <b>Sun &amp; Moon.</b> Sun ≈ 0.01°; Moon from the full Meeus (ELP-2000) series, ≈ 1 arcmin.<br>
-      <b>Time.</b> Selected observatory's local civil time (fixed UTC offset). The chart runs local noon to noon.<br>
+      <b>Time.</b> Selected observatory's local civil time, from its time zone (IANA rules, as kept by your browser), so summer time is followed where the site has it. A custom site keeps the time zone of the last telescope chosen. The chart runs local noon to noon.<br>
       <b>Name lookup.</b> Fastest first, in every mode: the target list, names looked up before in this browser, the reference
       tables in <code>js/targets.js</code> (built by <code>tools/build_targets.py</code>; catalogue positions), then the local <code>s4field</code>
       helper when it runs (Sesame, then the NASA Exoplanet Archive), otherwise the browser itself (CDS Sesame; a Gaia DR3 ID from GAVO,
@@ -917,24 +917,37 @@ function azConv(azNE){  // convert internal North-through-East azimuth to the ch
 }
 function pressFromAlt(m){ if(!isFinite(m)) m=0; return 1013.25*Math.pow(Math.max(0.01,1-0.0065*m/288.15),5.255); }
 
+// [group, name, latitude, longitude, height (m), IANA time zone: its rules give the offset on each date, summer time included]
 const SITES=[
- ["Brazil","OPD / LNA — Pico dos Dias (Perkin-Elmer 1.6 m)",-22.53444,-45.5825,1864,-180],
- ["Chile","SOAR 4.1 m — Cerro Pachón",-30.2380,-70.7337,2713,-240],
- ["Chile","Gemini South — Cerro Pachón",-30.2408,-70.7367,2722,-240],
- ["Chile","ESO VLT — Cerro Paranal",-24.6275,-70.4044,2635,-240],
- ["Chile","ESO 3.6 m — La Silla",-29.2543,-70.7346,2375,-240],
- ["Chile","CTIO — Cerro Tololo",-30.1690,-70.8060,2200,-240],
- ["Hawaii","Gemini North — Maunakea",19.8238,-155.4689,4213,-600],
- ["Hawaii","Keck — Maunakea",19.8283,-155.4783,4160,-600],
- ["Hawaii","Subaru — Maunakea",19.8255,-155.4761,4139,-600],
- ["Other","Roque de los Muchachos — La Palma",28.7606,-17.8814,2396,0],
- ["Other","SALT — Sutherland",-32.3758,20.8107,1798,120],
- ["Other","AAT — Siding Spring",-31.2733,149.0644,1164,600],
- ["Other","Apache Point — New Mexico",32.7803,-105.8203,2788,-420],
- ["Other","Kitt Peak — Arizona",31.9583,-111.5967,2096,-420],
- ["Other","Palomar — California",33.3564,-116.8650,1712,-480],
+ ["Brazil","OPD / LNA — Pico dos Dias (Perkin-Elmer 1.6 m)",-22.53444,-45.5825,1864,"America/Sao_Paulo"],
+ ["Chile","SOAR 4.1 m — Cerro Pachón",-30.2380,-70.7337,2713,"America/Santiago"],
+ ["Chile","Gemini South — Cerro Pachón",-30.2408,-70.7367,2722,"America/Santiago"],
+ ["Chile","ESO VLT — Cerro Paranal",-24.6275,-70.4044,2635,"America/Santiago"],
+ ["Chile","ESO 3.6 m — La Silla",-29.2543,-70.7346,2375,"America/Santiago"],
+ ["Chile","CTIO — Cerro Tololo",-30.1690,-70.8060,2200,"America/Santiago"],
+ ["Hawaii","Gemini North — Maunakea",19.8238,-155.4689,4213,"Pacific/Honolulu"],
+ ["Hawaii","Keck — Maunakea",19.8283,-155.4783,4160,"Pacific/Honolulu"],
+ ["Hawaii","Subaru — Maunakea",19.8255,-155.4761,4139,"Pacific/Honolulu"],
+ ["Other","Roque de los Muchachos — La Palma",28.7606,-17.8814,2396,"Atlantic/Canary"],
+ ["Other","SALT — Sutherland",-32.3758,20.8107,1798,"Africa/Johannesburg"],
+ ["Other","AAT — Siding Spring",-31.2733,149.0644,1164,"Australia/Sydney"],
+ ["Other","Apache Point — New Mexico",32.7803,-105.8203,2788,"America/Denver"],
+ ["Other","Kitt Peak — Arizona",31.9583,-111.5967,2096,"America/Phoenix"],
+ ["Other","Palomar — California",33.3564,-116.8650,1712,"America/Los_Angeles"],
 ];
-let siteTZ=-180;
+let siteZone="America/Sao_Paulo", siteTZ=-180;   // siteTZ: the zone's offset (minutes) at the moment shown, for labels
+// minutes east of UTC in the site's time zone at instant ms (from the browser's IANA rules; cached per hour)
+const TZF=new Map(), TZC=new Map();
+function tzOff(ms){
+  const h=Math.floor(ms/3600000), k=siteZone+"|"+h; let v=TZC.get(k); if(v!==undefined) return v;
+  try{ let f=TZF.get(siteZone);
+    if(!f){ f=new Intl.DateTimeFormat("en-US",{timeZone:siteZone,hourCycle:"h23",year:"numeric",month:"numeric",day:"numeric",hour:"numeric",minute:"numeric",second:"numeric"}); TZF.set(siteZone,f); }
+    const p={}; for(const x of f.formatToParts(new Date(h*3600000))) p[x.type]=+x.value;
+    v=Math.round((Date.UTC(p.year,p.month-1,p.day,p.hour%24,p.minute,p.second)-h*3600000)/60000); }
+  catch(e){ v=siteTZ; }                    // an unknown zone: keep the last offset
+  TZC.set(k,v); return v; }
+// a local wall time, written as if it were UTC (Date.UTC of the local fields) -> the real instant
+function fromLocal(u){ const t=u-tzOff(u)*60000; return u-tzOff(t)*60000; }
 let SECTORS=[], POINTS=[], ALTLIM={lo:0,hi:90}, liveMode=true, tickTimer=null, refreshTimer=null;
 let tA_ts=null, tA_label="Time to limit", tB_ts=null, tB_label="Observable in", lastCtx=null, plotGeom=null;
 
@@ -956,15 +969,15 @@ function gmstDeg(date){ const D=jdFromDate(date)-2451545.0, T=D/36525;
 
 /* ---- time helpers -------------------------------------------------------- */
 const pad=n=>String(n).padStart(2,"0");
-const lp = ms => new Date(ms + siteTZ*60000);
+const lp = ms => new Date(ms + tzOff(ms)*60000);
 function fmtISO(ms){ const d=lp(ms);
   return d.getUTCFullYear()+"-"+pad(d.getUTCMonth()+1)+"-"+pad(d.getUTCDate())+"T"+pad(d.getUTCHours())+":"+pad(d.getUTCMinutes())+":"+pad(d.getUTCSeconds()); }
 function parseISO(str){ const m=String(str).match(/(\d+)-(\d+)-(\d+)T(\d+):(\d+)(?::(\d+))?/);
-  if(!m) return Date.now(); return Date.UTC(+m[1],+m[2]-1,+m[3],+m[4],+m[5],+(m[6]||0)) - siteTZ*60000; }
+  if(!m) return Date.now(); return fromLocal(Date.UTC(+m[1],+m[2]-1,+m[3],+m[4],+m[5],+(m[6]||0))); }
 const hmL = ms => { const d=lp(ms); return pad(d.getUTCHours())+":"+pad(d.getUTCMinutes()); };
 const clockL = ms => { const d=lp(ms); return pad(d.getUTCHours())+":"+pad(d.getUTCMinutes())+":"+pad(d.getUTCSeconds()); };
 const clockU = ms => { const d=new Date(ms); return pad(d.getUTCHours())+":"+pad(d.getUTCMinutes())+":"+pad(d.getUTCSeconds()); };
-function tzLabel(){ const s=siteTZ>=0?"+":"-", a=Math.abs(siteTZ); return "UTC"+s+pad(a/60|0)+(a%60?":"+pad(a%60):""); }
+function tzLabel(ms){ siteTZ=tzOff(ms); const s=siteTZ>=0?"+":"-", a=Math.abs(siteTZ); return "UTC"+s+pad(a/60|0)+(a%60?":"+pad(a%60):""); }
 
 /* ---- apparent place ------------------------------------------------------ */
 function nutation(T){
@@ -1108,7 +1121,7 @@ function buildIntervals(ctx,samples,base,end,key){
     iv.push({lv,start,end:e}); lv=k; start=e; } }
   iv.push({lv,start,end}); return iv; }
 function chartWindow(refMs){ const d=lp(refMs);
-  let noon=Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate(),12,0,0)-siteTZ*60000;
+  let noon=fromLocal(Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate(),12,0,0));
   if(refMs<noon) noon-=86400000; return {base:noon,end:noon+86400000}; }
 
 /* ---- formatting ---------------------------------------------------------- */
@@ -1384,7 +1397,7 @@ function fillStatus(ms, ctx){
   $("clock").innerHTML=clockHTML(ms,ctx);
   return level; }
 function clockHTML(ms,ctx){ const jd=jdFromMs(ms), epoch=2000+(jd-2451545)/365.25;
-  return "Local <b>"+clockL(ms)+"</b> ("+tzLabel()+") &nbsp;·&nbsp; UT <b>"+clockU(ms)+"</b> &nbsp;·&nbsp; LST <b>"
+  return "Local <b>"+clockL(ms)+"</b> ("+tzLabel(ms)+") &nbsp;·&nbsp; UT <b>"+clockU(ms)+"</b> &nbsp;·&nbsp; LST <b>"
     +hms(lastDeg(new Date(ms),ctx))+"</b> &nbsp;·&nbsp; JD <b>"+jd.toFixed(5)+"</b> &nbsp;·&nbsp; Epoch <b>"+epoch.toFixed(2)+"</b>"; }
 
 /* ---- no target (yet): the night and the Moon only ------------------------ */
@@ -1405,7 +1418,7 @@ function renderSky(refMs,lat,lon,why){
   tA_ts=tB_ts=null; tA_label="Time to limit"; tB_label="Observable in"; paintTimers(refMs);
   $("precBox").textContent="";
   const cw=chartWindow(refMs);
-  refMid=(()=>{ const d=lp(cw.base); return Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate(),0,0,0)-siteTZ*60000; })();
+  refMid=(()=>{ const d=lp(cw.base); return fromLocal(Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate(),0,0,0)); })();
   { const d=lp(cw.base); $("visDate").textContent="· "+d.getUTCDate()+" "+MON[d.getUTCMonth()]+" "+d.getUTCFullYear(); }
   fillSky(refMs,ctx,why);
   $("summary").innerHTML = why==="choose a target"
@@ -1484,7 +1497,7 @@ function render(){
         +' <span class="pb-arrow">&rarr;</span> <span class="pb-k">'+ep.toFixed(2)+'</span> '+raStr(ctx.raApp)+' '+decStr(ctx.decApp)
         +' <span class="pb-d">&Delta; '+(dRA>=0?'+':'')+dRA.toFixed(1)+'s / '+(dDec>=0?'+':'−')+Math.abs(dDec).toFixed(0)+'&Prime;</span>'; }
   const cw=chartWindow(refMs);
-  refMid=(()=>{ const d=lp(cw.base); return Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate(),0,0,0)-siteTZ*60000; })();
+  refMid=(()=>{ const d=lp(cw.base); return fromLocal(Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate(),0,0,0)); })();
   { const d=lp(cw.base); $("visDate").textContent="· "+d.getUTCDate()+" "+MON[d.getUTCMonth()]+" "+d.getUTCFullYear(); }
   const lvl=fillStatus(refMs,ctx);
   const sky=skyLabel(sunAlt(new Date(refMs),ctx));
@@ -1535,7 +1548,7 @@ function render(){
 /* ---- canvas -------------------------------------------------------------- */
 const PADL=38, PADR_OFF=52;
 function hourTicks(base,end){ const d=lp(base);
-  let h=Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate(),d.getUTCHours(),0,0)-siteTZ*60000;
+  let h=fromLocal(Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate(),d.getUTCHours(),0,0));
   while(h<base) h+=3600000; while(lp(h).getUTCHours()%3!==0) h+=3600000;
   const arr=[]; for(;h<=end;h+=3*3600000) arr.push(h); return arr; }
 function setupCanvas(cv,H){ const dpr=window.devicePixelRatio||1, W=cv.clientWidth;
@@ -1701,7 +1714,7 @@ function buildScopeSelect(){ const sel=$("scope"); const groups={};
     groups[g].forEach(([i,nm])=> html+='<option value="'+i+'">'+nm+'</option>'); html+='</optgroup>'; }
   html+='<option value="custom">Custom…</option>'; sel.innerHTML=html; sel.value="0"; }
 function applyScope(){ const v=$("scope").value; if(v==="custom") return;
-  const s=SITES[+v]; $("lat").value=s[2]; $("lon").value=s[3]; $("alt").value=s[4]; siteTZ=s[5]; render(); }
+  const s=SITES[+v]; $("lat").value=s[2]; $("lon").value=s[3]; $("alt").value=s[4]; siteZone=s[5]; render(); }
 const LIM_STORE="skybound.limits.v1";
 function limLabel(label,skipped){ const tag=POINTS.length?label+" · "+POINTS.length+" azimuths, interpolated":label;
   $("csvName").textContent=tag; $("limName").textContent=tag; $("csvReset").hidden=!hasTable(); $("altRow").hidden=hasTable();
@@ -1727,7 +1740,7 @@ function altApply(){ const [a,b]=altVals(); ALTLIM={lo:a,hi:b}; altShow();
 for(const id of ["altLo","altHi"]){ $(id).addEventListener("input",altShow); $(id).addEventListener("change",altApply); }
 $("altReset").addEventListener("click",()=>{ $("altLo").value=0; $("altHi").value=90; altApply(); });
 function shiftWhen(days,months){ let ms=parseISO($("when").value); const d=lp(ms);
-  ms=Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+months,d.getUTCDate()+days,d.getUTCHours(),d.getUTCMinutes(),d.getUTCSeconds())-siteTZ*60000;
+  ms=fromLocal(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+months,d.getUTCDate()+days,d.getUTCHours(),d.getUTCMinutes(),d.getUTCSeconds()));
   liveMode=false; $("when").value=fmtISO(ms); render(); }
 $("tgtList").addEventListener("click",e=>{ const u=e.target.closest("[data-use]"), d=e.target.closest("[data-del]"), r=e.target.closest("[data-ren]");
   if(d) tgtDel(+d.dataset.del); else if(r) tgtRenameStart(+r.dataset.ren); else if(u) tgtUse(+u.dataset.use); });
@@ -1923,10 +1936,10 @@ miniShow();
 newHint();
 render();
 </script>
-<script src="js/lookup.js?v=1.6.0"></script>
-<script src="js/fov.js?v=1.6.0"></script>
-<script src="js/hips.js?v=1.6.0"></script>
-<script src="js/engine.js?v=1.6.0"></script>
-<script src="js/field.js?v=1.6.0"></script>
+<script src="js/lookup.js?v=1.6.1"></script>
+<script src="js/fov.js?v=1.6.1"></script>
+<script src="js/hips.js?v=1.6.1"></script>
+<script src="js/engine.js?v=1.6.1"></script>
+<script src="js/field.js?v=1.6.1"></script>
 </body>
 </html>

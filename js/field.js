@@ -466,7 +466,7 @@ const Field = (() => {
     const m = String(el("fTime").value).match(/^(\d+):(\d+)/);
     if (!m) return null;
     const d = lp(cw.base);
-    let t = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), +m[1], +m[2], 0) - siteTZ * 60000;
+    let t = fromLocal(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), +m[1], +m[2], 0));
     if (t < cw.base) t += 86400000;
     return t;
   }

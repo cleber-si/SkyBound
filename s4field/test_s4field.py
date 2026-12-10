@@ -1045,7 +1045,7 @@ class TestServe(unittest.TestCase):
         self.assertIn(b"SkyBound", body)
         code, ctype, _ = self.raw("/js/field.js")
         self.assertEqual((code, ctype.split(";")[0]), (200, "text/javascript"))
-        self.assertEqual(self.raw("/js/field.js?v=1.6.0")[0], 200)          # the page asks with ?v=
+        self.assertEqual(self.raw("/js/field.js?v=1.6.1")[0], 200)          # the page asks with ?v=
         # nothing outside the folder, no hidden files, no unknown types
         for bad in ("/../../etc/passwd", "/%2e%2e/%2e%2e/etc/passwd", "/.git/config", "/s4field/s4field.pyc"):
             self.assertEqual(self.raw(bad)[0], 404, bad)
@@ -1351,6 +1351,26 @@ class TestPageLayout(unittest.TestCase):
         # the observatory card is the first card of the main column
         main = page[page.index("<main>"):]
         self.assertLess(main.index('id="obsCard"'), main.index("<h2>Visibility"))
+
+
+class TestSiteTimeZones(unittest.TestCase):
+    # v1.6.1: every telescope has an IANA time zone (summer time from its rules), not a fixed offset
+    def test_sites_have_zones(self):
+        import re
+        from zoneinfo import ZoneInfo
+        root = F.site_root()
+        if root is None:
+            self.skipTest("s4field.py is not inside a SkyBound folder")
+        with open(os.path.join(root, "index.html"), encoding="utf-8") as f:
+            page = f.read()
+        block = page[page.index("const SITES=["):]
+        block = block[:block.index("];")]
+        rows = re.findall(r'^ \[(.*)\],?$', block, re.M)
+        self.assertTrue(rows)
+        for r in rows:
+            zone = r.rsplit(",", 1)[1].strip().strip('"')
+            ZoneInfo(zone)                       # a real zone name, or this raises
+        self.assertNotIn("siteTZ*60000", page)
 
 
 class TestPageVersion(unittest.TestCase):
