@@ -142,6 +142,48 @@
   .obs-rem a{color:var(--grey)}
   .obs-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px 22px;margin-bottom:12px}
   @media(max-width:700px){.obs-grid{grid-template-columns:minmax(0,1fr)}}
+  /* the observatory: search, map, your location, tonight's weather */
+  .scope-col{display:flex;flex-direction:column;gap:8px;min-width:0}
+  .site-tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .site-search{position:relative;flex:1 1 220px;min-width:0}
+  .site-search input{width:100%;font-size:13px;font-family:var(--sans)}
+  .site-hits{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:30;background:#fff;border:1px solid var(--line);border-radius:9px;
+             box-shadow:0 8px 24px rgba(11,26,46,.14);max-height:300px;overflow-y:auto;padding:4px}
+  .site-hit{display:block;width:100%;text-align:left;font:inherit;font-size:13px;border:0;background:none;border-radius:6px;padding:6px 9px;cursor:pointer;color:var(--ink)}
+  .site-hit small{display:block;color:var(--grey-2);font-size:11.5px}
+  .site-hit.on,.site-hit:hover{background:#e9f1fb}
+  .site-none{font-size:12.5px;color:var(--grey);padding:8px 9px;line-height:1.5}
+  .site-msg{font-size:12.5px;color:var(--grey);line-height:1.5}
+  .site-msg:empty{display:none}
+  .site-msg.bad{color:var(--red)}
+  .site-msg button{font:inherit;font-size:12px;margin-left:6px}
+  .site-map{margin:4px 0 12px}
+  .map-box{position:relative;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#dfe9f5}
+  #mapSvg{display:block;width:100%;aspect-ratio:2/1;cursor:grab;touch-action:none;user-select:none}
+  #mapSvg.dragging{cursor:grabbing}
+  #mapSvg .land{fill:#f6f3ea;stroke:#b9b29d;vector-effect:non-scaling-stroke;stroke-width:.7}
+  #mapSvg .grat{stroke:#b9cbe0;vector-effect:non-scaling-stroke;stroke-width:.6;fill:none}
+  #mapSvg .obs{fill:#2f6fb0;stroke:#fff;vector-effect:non-scaling-stroke;stroke-width:1;cursor:pointer}
+  #mapSvg .obs.ours{fill:#1f2d47}
+  #mapSvg .obs.sel{fill:#E2A123;stroke:#0F172A;stroke-width:1.6}
+  #mapSvg .here{stroke:#c0392b;vector-effect:non-scaling-stroke;stroke-width:2;fill:none}
+  #mapTip{position:absolute;display:none;pointer-events:none;background:#0F172A;color:#fff;font-size:12px;padding:5px 8px;border-radius:6px;white-space:nowrap;z-index:3}
+  .map-pop{position:absolute;z-index:4;background:#fff;border:1px solid var(--line);border-radius:9px;box-shadow:0 8px 24px rgba(11,26,46,.16);
+           padding:8px 10px;font-size:12.5px;color:var(--ink);display:flex;gap:8px;align-items:center;white-space:nowrap}
+  .map-pop b{font-family:var(--mono);font-weight:600}
+  .map-ctl{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px}
+  .map-help{font-size:11.5px;color:var(--grey-2)}
+  .map-ask{margin-left:auto;font-size:12px;color:var(--grey)}
+  .wx{margin:10px 0 0;border-top:1px solid var(--line);padding-top:10px}
+  .wx summary{cursor:pointer;font-size:12.5px;font-weight:600;color:var(--ink)}
+  .wx-body{margin-top:8px;font-size:12.5px;color:var(--grey)}
+  .wx-scroll{overflow-x:auto;border:1px solid var(--line);border-radius:9px}
+  .wx-tab{border-collapse:collapse;font-size:12px;font-family:var(--mono);white-space:nowrap}
+  .wx-tab th,.wx-tab td{padding:4px 7px;text-align:center;border-right:1px solid #eef1f6}
+  .wx-tab th{position:sticky;left:0;background:#fff;text-align:left;font-family:var(--sans);font-weight:600;color:var(--grey);z-index:1}
+  .wx-tab thead td{color:var(--grey);font-weight:600}
+  .wx-tab td.now{outline:2px solid var(--gold);outline-offset:-2px}
+  .wx-note{margin-top:6px;font-size:11.5px;color:var(--grey-2);line-height:1.5}
   .vis-btns{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;align-items:center}
   .vis-tabs button{padding:4px 12px;font-size:12px}
   /* the sky view: the whole sky over the site, at a time chosen on its own bar */
@@ -200,7 +242,7 @@
 
   label{display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:var(--grey)}
   label .hint{color:var(--grey-2);font-weight:400;font-size:11px}
-  input[type=text],input[type=number],input[type=datetime-local],select{
+  input[type=text],input[type=search],input[type=url],input[type=number],input[type=datetime-local],select{
     font-family:var(--mono);font-size:14px;color:var(--ink);padding:8px 10px;
     border:1px solid var(--line);border-radius:8px;background:#fff}
   select{font-family:var(--sans)}
@@ -472,7 +514,7 @@
     <div class="sub">Where the mount can go — <em>anytime, anywhere</em>.</div>
   </div>
   <div class="hdr-right">
-    <div class="ver">v1.7.0</div>
+    <div class="ver">v1.8.0</div>
     <div class="sig">By <strong>Cleber Silva</strong> · UFC/MALTED · <a href="https://github.com/cleber-si/skybound" target="_blank" rel="noopener">source</a></div>
   </div>
 </header>
@@ -569,9 +611,21 @@
   <section class="card" id="obsCard">
     <h2>Observatory &amp; night</h2>
     <div class="obs-grid">
-      <label>Telescope
-        <select id="scope"></select>
-      </label>
+      <div class="scope-col">
+        <label>Telescope
+          <select id="scope"></select>
+        </label>
+        <div class="site-tools">
+          <span class="site-search">
+            <input type="search" id="siteFind" placeholder="find an observatory: name, place, country" autocomplete="off"
+                   aria-label="find an observatory" aria-controls="siteHits" aria-expanded="false" role="combobox" aria-autocomplete="list">
+            <div class="site-hits" id="siteHits" role="listbox" hidden></div>
+          </span>
+          <button type="button" class="btn-ghost btn-sm" id="siteMapBtn" aria-expanded="false" aria-controls="siteMap">Map</button>
+          <button type="button" class="btn-ghost btn-sm" id="siteLoc" title="your device's location (the browser asks first): a custom site there, and the nearest observatory">My location</button>
+        </div>
+        <div class="site-msg" id="siteMsg"></div>
+      </div>
       <label>Dark enough when the Sun is below
         <select id="darkLimit">
           <option value="-18">−18° · astronomical night (faint targets)</option>
@@ -580,6 +634,17 @@
           <option value="0">0° · Sun below horizon (bright targets)</option>
         </select>
       </label>
+    </div>
+    <div class="site-map" id="siteMap" hidden>
+      <div class="map-box"><svg id="mapSvg" role="img" aria-label="world map of the observatories"></svg><div id="mapTip"></div>
+        <div class="map-pop" id="mapPop" hidden></div></div>
+      <div class="map-ctl">
+        <button type="button" class="btn-ghost btn-sm" id="mapIn" aria-label="zoom in">+</button>
+        <button type="button" class="btn-ghost btn-sm" id="mapOut" aria-label="zoom out">−</button>
+        <button type="button" class="btn-ghost btn-sm" id="mapHome">whole world</button>
+        <span class="map-help">drag to move · scroll to zoom · click a dot to choose it, or anywhere else for a custom site</span>
+        <a class="map-ask" id="mapAsk" href="#" target="_blank" rel="noopener">an observatory is missing?</a>
+      </div>
     </div>
     <div class="lim-line">pointing limits: <span class="file-tag" id="limName">none loaded</span>
       <a href="#" id="openSite">change</a></div>
@@ -594,6 +659,10 @@
       <button class="btn-ghost btn-sm" id="altReset" type="button" title="back to 0° … 90°: no altitude limit">default</button>
     </div>
 
+    <details class="wx" id="wxBox">
+      <summary>Weather tonight <span class="hint">· forecast from Open-Meteo</span></summary>
+      <div id="wxBody" class="wx-body"></div>
+    </details>
     <details class="site-adv" id="siteAdv">
       <summary>Site coordinates, pointing limits &amp; coordinate reduction</summary>
       <div class="grid g-site" style="margin-top:12px">
@@ -952,6 +1021,7 @@
 
 <!-- each file is asked for with ?v=<version>, so a new version never mixes with files
      the browser kept from an older one: change it with the header's version -->
+<script src="js/sites.js?v=1.8.0"></script>
 <script>
 "use strict";
 /* Numbers use the dot: a decimal comma typed or pasted into a number field (or RA/Dec) becomes a dot.
@@ -983,23 +1053,25 @@ function azConv(azNE){  // convert internal North-through-East azimuth to the ch
 function pressFromAlt(m){ if(!isFinite(m)) m=0; return 1013.25*Math.pow(Math.max(0.01,1-0.0065*m/288.15),5.255); }
 
 // [group, name, latitude, longitude, height (m), IANA time zone: its rules give the offset on each date, summer time included]
-const SITES=[
+const SITES_BUILTIN=[
  ["Brazil","OPD / LNA — Pico dos Dias (Perkin-Elmer 1.6 m)",-22.53444,-45.5825,1864,"America/Sao_Paulo"],
  ["Chile","SOAR 4.1 m — Cerro Pachón",-30.2380,-70.7337,2713,"America/Santiago"],
  ["Chile","Gemini South — Cerro Pachón",-30.2408,-70.7367,2722,"America/Santiago"],
  ["Chile","ESO VLT — Cerro Paranal",-24.6275,-70.4044,2635,"America/Santiago"],
  ["Chile","ESO 3.6 m — La Silla",-29.2543,-70.7346,2375,"America/Santiago"],
  ["Chile","CTIO — Cerro Tololo",-30.1690,-70.8060,2200,"America/Santiago"],
- ["Hawaii","Gemini North — Maunakea",19.8238,-155.4689,4213,"Pacific/Honolulu"],
- ["Hawaii","Keck — Maunakea",19.8283,-155.4783,4160,"Pacific/Honolulu"],
- ["Hawaii","Subaru — Maunakea",19.8255,-155.4761,4139,"Pacific/Honolulu"],
- ["Other","Roque de los Muchachos — La Palma",28.7606,-17.8814,2396,"Atlantic/Canary"],
- ["Other","SALT — Sutherland",-32.3758,20.8107,1798,"Africa/Johannesburg"],
- ["Other","AAT — Siding Spring",-31.2733,149.0644,1164,"Australia/Sydney"],
- ["Other","Apache Point — New Mexico",32.7803,-105.8203,2788,"America/Denver"],
- ["Other","Kitt Peak — Arizona",31.9583,-111.5967,2096,"America/Phoenix"],
- ["Other","Palomar — California",33.3564,-116.8650,1712,"America/Los_Angeles"],
+ ["United States","Gemini North — Maunakea",19.8238,-155.4689,4213,"Pacific/Honolulu"],
+ ["United States","Keck — Maunakea",19.8283,-155.4783,4160,"Pacific/Honolulu"],
+ ["United States","Subaru — Maunakea",19.8255,-155.4761,4139,"Pacific/Honolulu"],
+ ["Spain","Roque de los Muchachos — La Palma",28.7606,-17.8814,2396,"Atlantic/Canary"],
+ ["South Africa","SALT — Sutherland",-32.3758,20.8107,1798,"Africa/Johannesburg"],
+ ["Australia","AAT — Siding Spring",-31.2733,149.0644,1164,"Australia/Sydney"],
+ ["United States","Apache Point — New Mexico",32.7803,-105.8203,2788,"America/Denver"],
+ ["United States","Kitt Peak — Arizona",31.9583,-111.5967,2096,"America/Phoenix"],
+ ["United States","Palomar — California",33.3564,-116.8650,1712,"America/Los_Angeles"],
 ];
+// the full list (js/sites.js, built by tools/build_sites.py) when it is there; these 15 otherwise
+const SITES=(window.SB_SITES&&window.SB_SITES.length)?window.SB_SITES:SITES_BUILTIN;
 let siteZone="America/Sao_Paulo", siteTZ=-180;   // siteTZ: the zone's offset (minutes) at the moment shown, for labels
 // minutes east of UTC in the site's time zone at instant ms (from the browser's IANA rules; cached per hour)
 const TZF=new Map(), TZC=new Map();
@@ -1496,6 +1568,7 @@ function renderSky(refMs,lat,lon,why){
   drawTimeline(cw.base,cw.end,[],darkIntervals(ctx,cw.base,cw.end),refMs,ticks);
   drawAirmass({base:cw.base,end:cw.end,samples:[]},refMs,ticks,ctx,tgtCurves(lat,lon,refMs,cw.base,cw.end),null);
   if(window.SkyView) SkyView.update({cw,refMs,lat,lon});
+  if(window.SiteTools) SiteTools.update({cw,refMs,lat,lon});
   if(liveMode){ tickTimer=setInterval(()=>{ const now=Date.now(); $("when").value=fmtISO(now); fillSky(now,ctx,why); },1000);
     refreshTimer=setInterval(render,30000); }
   if(typeof Field!=="undefined") Field.onRender();
@@ -1608,6 +1681,7 @@ function render(){
   drawTimeline(cw.base,cw.end,ptIv,darkIv,refMs,ticks);
   drawAirmass(chart,refMs,ticks,ctx,tgtCurves(lat,lon,refMs,cw.base,cw.end),tgtActive());
   if(window.SkyView) SkyView.update({cw,refMs,lat,lon});
+  if(window.SiteTools) SiteTools.update({cw,refMs,lat,lon});
   if(liveMode){ tickTimer=setInterval(updateNow,1000); refreshTimer=setInterval(render,30000); }
   if(typeof Field!=="undefined") Field.onRender();
 }
@@ -1781,9 +1855,9 @@ function onAmMove(ev){
 
 /* ---- wiring -------------------------------------------------------------- */
 function buildScopeSelect(){ const sel=$("scope"); const groups={};
-  SITES.forEach((s,i)=>{ (groups[s[0]]=groups[s[0]]||[]).push([i,s[1]]); });
+  SITES.forEach((s,i)=>{ (groups[s[0]]=groups[s[0]]||[]).push([i,escH(s[1])]); });
   let html="";
-  for(const g in groups){ html+='<optgroup label="'+g+'">';
+  for(const g of Object.keys(groups).sort()){ groups[g].sort((a,b)=>a[1].localeCompare(b[1])); html+='<optgroup label="'+escH(g)+'">';
     groups[g].forEach(([i,nm])=> html+='<option value="'+i+'">'+nm+'</option>'); html+='</optgroup>'; }
   html+='<option value="custom">Custom…</option>'; sel.innerHTML=html; sel.value="0"; }
 function applyScope(){ const v=$("scope").value; if(v==="custom") return;
@@ -2009,11 +2083,13 @@ miniShow();
 newHint();
 render();
 </script>
-<script src="js/lookup.js?v=1.7.0"></script>
-<script src="js/fov.js?v=1.7.0"></script>
-<script src="js/hips.js?v=1.7.0"></script>
-<script src="js/engine.js?v=1.7.0"></script>
-<script src="js/field.js?v=1.7.0"></script>
-<script src="js/sky.js?v=1.7.0"></script>
+<script src="js/lookup.js?v=1.8.0"></script>
+<script src="js/fov.js?v=1.8.0"></script>
+<script src="js/hips.js?v=1.8.0"></script>
+<script src="js/engine.js?v=1.8.0"></script>
+<script src="js/field.js?v=1.8.0"></script>
+<script src="js/worldmap.js?v=1.8.0"></script>
+<script src="js/site.js?v=1.8.0"></script>
+<script src="js/sky.js?v=1.8.0"></script>
 </body>
 </html>

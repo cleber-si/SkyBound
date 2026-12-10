@@ -1045,7 +1045,7 @@ class TestServe(unittest.TestCase):
         self.assertIn(b"SkyBound", body)
         code, ctype, _ = self.raw("/js/field.js")
         self.assertEqual((code, ctype.split(";")[0]), (200, "text/javascript"))
-        self.assertEqual(self.raw("/js/field.js?v=1.7.0")[0], 200)          # the page asks with ?v=
+        self.assertEqual(self.raw("/js/field.js?v=1.8.0")[0], 200)          # the page asks with ?v=
         # nothing outside the folder, no hidden files, no unknown types
         for bad in ("/../../etc/passwd", "/%2e%2e/%2e%2e/etc/passwd", "/.git/config", "/s4field/s4field.pyc"):
             self.assertEqual(self.raw(bad)[0], 404, bad)
@@ -1363,7 +1363,7 @@ class TestSiteTimeZones(unittest.TestCase):
             self.skipTest("s4field.py is not inside a SkyBound folder")
         with open(os.path.join(root, "index.html"), encoding="utf-8") as f:
             page = f.read()
-        block = page[page.index("const SITES=["):]
+        block = page[page.index("const SITES_BUILTIN=["):]
         block = block[:block.index("];")]
         rows = re.findall(r'^ \[(.*)\],?$', block, re.M)
         self.assertTrue(rows)
@@ -1371,6 +1371,30 @@ class TestSiteTimeZones(unittest.TestCase):
             zone = r.rsplit(",", 1)[1].strip().strip('"')
             ZoneInfo(zone)                       # a real zone name, or this raises
         self.assertNotIn("siteTZ*60000", page)
+
+
+class TestSiteList(unittest.TestCase):
+    # v1.8.0: js/sites.js starts with the page's own telescopes, in their order, and every zone is real
+    def test_sites_js(self):
+        import re, json
+        from zoneinfo import ZoneInfo
+        root = F.site_root()
+        if root is None:
+            self.skipTest("s4field.py is not inside a SkyBound folder")
+        with open(os.path.join(root, "js", "sites.js"), encoding="utf-8") as f:
+            text = f.read()
+        rows = json.loads(text[text.index("window.SB_SITES = ") + len("window.SB_SITES = "):text.rindex("]") + 1])
+        with open(os.path.join(root, "index.html"), encoding="utf-8") as f:
+            page = f.read()
+        block = page[page.index("const SITES_BUILTIN=["):]
+        ours = [json.loads(r) for r in re.findall(r"^ (\[.*\]),?$", block[:block.index("];")], re.M)]
+        self.assertEqual([r[:6] for r in rows[:len(ours)]], [r[:6] for r in ours])
+        self.assertGreater(len(rows), 80)
+        for r in rows:
+            ZoneInfo(r[5])
+            self.assertTrue(-90 <= r[2] <= 90 and -180 <= r[3] <= 180, r[1])
+        names = [r[1] for r in rows]
+        self.assertEqual(len(names), len(set(names)))
 
 
 class TestPageVersion(unittest.TestCase):
