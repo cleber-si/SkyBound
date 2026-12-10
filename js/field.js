@@ -1476,6 +1476,7 @@ const Field = (() => {
     if (!js || !st.v) return;
     if (js.mosaic) return redrawMosaic();
     el("fTable").classList.remove("mos-grid");
+    el("fMosSel").hidden = true;
     el("fOut").classList.remove("mos");
     if (js.generic) return redrawGeneric();
     el("fCsv").hidden = false;
@@ -1586,7 +1587,13 @@ const Field = (() => {
     if (!st.js || ev.button > 0) return;
     const kind = ev.target.closest && ev.target.closest("[data-drag]");
     st.drag = { mode: kind ? kind.getAttribute("data-drag") : "pan", x0: ev.clientX, y0: ev.clientY,
-                v0: { ...st.v }, fo0: { ...st.fo }, moved: false, tile: kind ? kind.getAttribute("data-tile") : null };
+                v0: { ...st.v }, fo0: { ...st.fo }, moved: false, tile: kind ? kind.getAttribute("data-tile") : null,
+                add: ev.ctrlKey || ev.metaKey };
+    if (st.drag.mode === "tiles") {       // manual placement: the tile pressed joins (or makes) the selection that moves
+      const id = st.drag.tile;
+      if (!st.msel.has(id)) { mselSet([id], st.drag.add); st.drag.fresh = true; }
+      st.drag.start = new Map(mosaicT().tiles.filter((t) => st.msel.has(t.id)).map((t) => [t.id, t]));
+    }
     el("fSvg").setPointerCapture(ev.pointerId);
     if (st.drag.mode === "pan") el("fSvg").classList.add("panning");
     ev.preventDefault();
@@ -1598,7 +1605,11 @@ const Field = (() => {
     const k = perPx(), dx = (ev.clientX - d.x0) * k, dy = (ev.clientY - d.y0) * k;
     if (Math.hypot(ev.clientX - d.x0, ev.clientY - d.y0) > 2) d.moved = true;
     if (d.mode === "pan") { st.v.x = d.v0.x - dx; st.v.y = d.v0.y - dy; }
-    else if (d.mode === "mosaic") {     // the whole mosaic moves
+    else if (d.mode === "tiles") {      // the selected tiles move together
+      if (!d.moved) return;
+      const q = Math.max(0.05, Math.min(1, k)), de = Math.round(-dx / q) * q, dn = Math.round(-dy / q) * q;
+      for (const [id, t] of d.start) placeTile(id, t.e + de, t.n + dn, t.rot);
+    } else if (d.mode === "mosaic") {     // the whole mosaic moves
       if (!d.moved) return;
       const q = Math.max(0.05, Math.min(1, k));
       st.fo = { e: Math.round((d.fo0.e - dx) / q) * q, n: Math.round((d.fo0.n - dy) / q) * q };
@@ -1625,8 +1636,10 @@ const Field = (() => {
     const d = st.drag;
     st.drag = null;
     el("fSvg").classList.remove("panning");
-    if (d && d.mode === "mosaic") {      // a click changes the tile's status; a drag moved the mosaic
-      if (d.moved) mosSave(); else if (d.tile) mosCycle(d.tile);
+    if (d && (d.mode === "mosaic" || d.mode === "tiles")) {   // a click selects the tile; a drag moved the mosaic or the tiles
+      if (d.moved) { mosSave(); if (d.mode === "tiles") redraw(); }
+      else if (d.tile && d.add) { if (!d.fresh) mselToggle(d.tile); }
+      else if (d.tile) mselSet([d.tile], false);
       return;
     }
     if (!d || !d.moved || (st.js.generic && !st.js.ranked)) return;   // drawn without the helper: nothing to ask
@@ -1652,6 +1665,9 @@ const Field = (() => {
   function onWheel(ev) {
     if (!st.v) return;
     ev.preventDefault();
+    if (st.mman && ev.shiftKey && st.msel.size && st.js && st.js.mosaic) {   // manual placement: Shift + scroll turns the selected tiles
+      mosTurn(Math.sign(ev.deltaY || ev.deltaX) * -0.5, true); return;
+    }
     zoom(Math.exp(Math.sign(ev.deltaY) * 0.15), svgPt(ev));
   }
 
@@ -1931,7 +1947,15 @@ const Field = (() => {
     done: { name: "observed and reduced", fill: "rgba(74,222,128,.38)", stroke: "#4ade80", doc: "#9be59b" },
     redo: { name: "to redo", fill: "rgba(248,113,113,.40)", stroke: "#f87171", doc: "#f4a3a3" },
   };
-  const mos = { key: null, cols: 3, rows: 3, ov: 15, off: { e: 0, n: 0 }, status: {}, custom: null };
+  const mos = { key: null, cols: 3, rows: 3, ov: 15, off: { e: 0, n: 0 }, status: {}, custom: null,
+                pa: 0, place: {}, names: {}, namesGrid: null, tags: [], tagOf: {} };
+  // Tiles are known by their id: the grid's label (A1 ...), or an imported tile's own. On top of the grid:
+  //   place[id] = { e, n, rot }  a tile moved or turned by hand: its pointing [arcsec] from the mosaic centre in the
+  //                              mosaic's own frame (so turning the mosaic carries it; changing the grid leaves it
+  //                              where it is), and its own turn [deg] on top of the mosaic's PA
+  //   names[id] = { label, col, row, order }   new labels from "Reorder tiles" (namesGrid: their grid, or null)
+  //   tags = [{ id, text, col }], tagOf[id] = [tag ids]   labels of your own, any number per tile
+  //   pa: SPARC4's mosaic PA (other instruments share the field's PA)
   // An imported mosaic (mos.custom): its tiles stay where the file put them, as offsets [arcsec E, N]
   // from the mosaic centre; each is drawn as a w x h rectangle [arcsec] turned to pa, and the
   // overlap follows from the positions and that size.
@@ -1946,16 +1970,37 @@ const Field = (() => {
     mos.off = m.off && isFinite(m.off.e) && isFinite(m.off.n) ? { e: +m.off.e, n: +m.off.n } : { e: 0, n: 0 };
     mos.status = m.status && typeof m.status === "object" ? { ...m.status } : {};
     mos.custom = m.custom && Array.isArray(m.custom.tiles) && m.custom.tiles.length ? m.custom : null;
+    const obj = (x) => (x && typeof x === "object" && !Array.isArray(x) ? x : {});
+    mos.pa = isFinite(m.pa) ? +m.pa : 0;
+    mos.place = obj(m.place); mos.names = obj(m.names); mos.namesGrid = Array.isArray(m.namesGrid) ? m.namesGrid : null;
+    mos.tags = Array.isArray(m.tags) ? m.tags.filter((t) => t && t.id && typeof t.text === "string") : [];
+    mos.tagOf = obj(m.tagOf);
     st.fo = mos.off;
+    if (st.msel) st.msel.clear();
   }
+  const mosState = () => ({ cols: mos.cols, rows: mos.rows, ov: mos.ov, off: mos.off, status: mos.status, custom: mos.custom,
+    pa: mos.pa, place: mos.place, names: mos.names, namesGrid: mos.namesGrid, tags: mos.tags, tagOf: mos.tagOf });
   function mosSave() {
     if (!mos.key) return;
     const all = mosAll();
-    all[mos.key] = { cols: mos.cols, rows: mos.rows, ov: mos.ov, off: mos.off, status: mos.status, custom: mos.custom, saved: new Date().toISOString() };
+    all[mos.key] = { ...mosState(), saved: new Date().toISOString() };
     try { localStorage.setItem(MOS_STORE, JSON.stringify(all)); } catch (e) { /* storage unavailable */ }
   }
-  const mosPA = () => (isS4() ? 0 : st.fpa);
-  const mosaicT = () => (mos.custom ? customT() : FoV.tiles(st.fov, mos.cols, mos.rows, mos.ov, mosPA()));
+  const mosPA = () => (isS4() ? +mos.pa || 0 : st.fpa);
+  // the frame the hand-placed tiles are kept in: the grid's (turned with its PA), or an imported mosaic's sky offsets
+  const framePA = () => (mos.custom ? 0 : mosPA());
+  // the tiles as they are now: the grid (or the imported positions), with the tiles moved or turned by hand and the
+  // labels from "Reorder tiles". t.id: the tile's id; t.label: the label shown; t.rot: its own turn on the mosaic's PA
+  function mosaicT() {
+    const T = mos.custom ? customT() : FoV.tiles(st.fov, mos.cols, mos.rows, mos.ov, mosPA()), fpa = framePA();
+    T.tiles = T.tiles.map((t) => {
+      const id = t.label, p = mos.place[id], nm = mos.names[id];
+      const [e, n] = p ? FoV.rot(p.e, p.n, fpa) : [t.e, t.n];
+      return { ...t, id, e, n, rot: p ? +p.rot || 0 : 0, moved: !!p,
+               label: nm ? nm.label : id, col: nm ? nm.col : t.col, row: nm ? nm.row : t.row, order: nm ? nm.order : t.order };
+    });
+    return T;
+  }
   // the imported tiles in the shape mosaicT gives: the extent is the tiles' rectangles in the grid's frame
   function customT() {
     const C = mos.custom;
@@ -1971,7 +2016,8 @@ const Field = (() => {
     return [{ shape: "polygon", pts: [[1, 1], [-1, 1], [-1, -1], [1, -1]].map(([x, y]) => FoV.rot(x * C.w / 2, y * C.h / 2, C.pa)) }];
   }
   const mosBoxOff = () => (mos.custom ? [0, 0] : FoV.rot(FoV.scienceBox(st.fov).cx, FoV.scienceBox(st.fov).cy, mosPA()));
-  const mosGrid = () => (mos.custom ? (mos.custom.regular ? [mos.custom.cols, mos.custom.rows] : null) : [mos.cols, mos.rows]);
+  const mosGrid = () => (Object.keys(mos.names).length ? mos.namesGrid
+    : mos.custom ? (mos.custom.regular ? [mos.custom.cols, mos.custom.rows] : null) : [mos.cols, mos.rows]);
   // the imported overlap along each axis [%], from the step and the tile size (null: one tile along it)
   const impOv = () => { const C = mos.custom; return [C.sx ? 100 * (1 - C.sx / C.w) : null, C.sy ? 100 * (1 - C.sy / C.h) : null]; };
   function mosDesc() {                 // one line about the mosaic, for exports
@@ -2022,7 +2068,7 @@ const Field = (() => {
     const B = FoV.scienceBox(fov), am = (x) => (x >= 120 ? (x / 60).toFixed(2) + "′" : x.toFixed(1) + "″");
     el("fMeta").innerHTML = `<div class="fld-meta"><b>${esc(fov.name)}</b>: each tile is its science area, ${am(B.w)} × ${am(B.h)}`
       + `${isS4() ? " (the area all four channels share)" : ""}, at PA <span id="fMosPA">${mosPaNow()}</span>°. Columns A, B, … run from East to West, rows 1, 2, … from`
-      + ` North to South; click a tile, here or on the sky, to change its status. Coordinates are J2000, like the target's, on the`
+      + ` North to South; select tiles, here or on the sky, to set their status. Coordinates are J2000, like the target's, on the`
       + ` tangent plane around it.</div>`;
     el("fError").innerHTML = ""; el("fNotes").innerHTML = ""; el("fReport").textContent = "";
     el("fRepWrap").hidden = true; el("fCsv").hidden = true;
@@ -2035,8 +2081,9 @@ const Field = (() => {
 
   // the size inputs follow the grid (and the grid follows a size typed in arcmin)
   const MOS_INTRO_IMP = "These tiles are where the loaded file put them (centres as given). Set their size and PA above: the "
-    + "overlap follows. Drag the mosaic on the sky to move it, click a tile (or a cell of the table) to change its status, and copy "
-    + "the table into the observing log. <b>regular grid</b> goes back to this instrument's own tiling.";
+    + "overlap follows. Drag the mosaic on the sky to move it; select tiles (click, drag across the table, Ctrl+click) to set their "
+    + "status or labels, or to place them by hand; copy the table into the observing log. <b>regular grid</b> goes back to this "
+    + "instrument's own tiling.";
   function mosControls() {
     el("fMosRow").classList.toggle("imp", !!mos.custom);
     const intro = el("fMosIntro");
@@ -2044,6 +2091,7 @@ const Field = (() => {
     intro.innerHTML = mos.custom ? MOS_INTRO_IMP : intro._grid;
     if (mos.custom) { impControls(); return; }
     const T = mosaicT();
+    if (isS4() && document.activeElement !== el("fPa")) el("fPa").value = String(+mos.pa || 0);
     el("fMosCols").value = mos.cols; el("fMosRows").value = mos.rows; el("fMosOv").value = mos.ov;
     if (document.activeElement !== el("fMosW")) el("fMosW").value = (T.width / 60).toFixed(1);
     if (document.activeElement !== el("fMosH")) el("fMosH").value = (T.height / 60).toFixed(1);
@@ -2056,9 +2104,13 @@ const Field = (() => {
       if (src === "w" && size > 0) mos.cols = Math.min(MOS_MAX, FoV.tilesFor(size, B.w, B.w * f));
       if (src === "h" && size > 0) mos.rows = Math.min(MOS_MAX, FoV.tilesFor(size, B.h, B.h * f));
     } else {
-      const c = Math.round(n("fMosCols")), r = Math.round(n("fMosRows")), o = n("fMosOv");
+      const c = Math.round(n("fMosCols")), r = Math.round(n("fMosRows")), o = n("fMosOv"), c0 = mos.cols, r0 = mos.rows;
       if (c >= 1) mos.cols = Math.min(MOS_MAX, c);
       if (r >= 1) mos.rows = Math.min(MOS_MAX, r);
+      // other tiles now: labels from "Reorder tiles" no longer fit them (tiles placed by hand stay where they are)
+      if ((mos.cols !== c0 || mos.rows !== r0) && Object.keys(mos.names).length) {
+        mos.names = {}; mos.namesGrid = null; setTimeout(() => flash("new grid: back to the grid's labels (Reorder tiles relabels)"), 0);
+      }
       if (isFinite(o)) mos.ov = Math.min(90, Math.max(-100, o));
     }
     mosSave();
@@ -2070,11 +2122,154 @@ const Field = (() => {
     mosSave();
     if (st.js && st.js.mosaic) preset("field");
   }
-  function mosCycle(label) {
-    const k = MOS_ORDER.indexOf(mos.status[label] || "todo"), next = MOS_ORDER[(k + 1) % MOS_ORDER.length];
-    if (next === "todo") delete mos.status[label]; else mos.status[label] = next;
-    mosSave();
-    redraw();
+  /* ---- choosing tiles: on the table (click, drag a rectangle, Ctrl+click) or on the sky; not kept --------- */
+  st.msel = new Set(); st.mman = false;
+  const mselIds = () => [...st.msel];
+  function mselSet(ids, add) {
+    if (!add) st.msel.clear();
+    for (const id of ids) st.msel.add(id);
+    mselUI();
+  }
+  function mselToggle(id) { if (st.msel.has(id)) st.msel.delete(id); else st.msel.add(id); mselUI(); }
+  // the selection shown: table cells, tiles on the sky, the buttons that act on it (no redraw needed)
+  function mselUI() {
+    const T = st.js && st.js.mosaic ? mosaicT() : null;
+    if (T) { const ids = new Set(T.tiles.map((t) => t.id)); for (const id of mselIds()) if (!ids.has(id)) st.msel.delete(id); }
+    document.querySelectorAll("#fTable td[data-tile]").forEach((td) => td.classList.toggle("sel", st.msel.has(td.getAttribute("data-tile"))));
+    document.querySelectorAll("#fLay use[data-tile]").forEach((u) => u.classList.toggle("msel", st.msel.has(u.getAttribute("data-tile"))));
+    const n = st.msel.size, bar = el("fMosSel");
+    if (!bar || !el("fMosSelN")) return;
+    el("fMosSelN").innerHTML = n ? `<b>${n}</b> tile${n > 1 ? "s" : ""} selected` : "No tile selected: click a cell, drag across cells, Ctrl+click to add";
+    bar.querySelectorAll("[data-need-sel]").forEach((b) => { b.disabled = !n; });
+    const tr = el("fMosTurn");
+    if (tr && document.activeElement !== tr) {
+      const rs = T ? T.tiles.filter((t) => st.msel.has(t.id)).map((t) => t.rot) : [];
+      tr.value = rs.length && rs.every((r) => Math.abs(r - rs[0]) < 1e-6) ? String(+rs[0].toFixed(2)) : "";
+      tr.placeholder = rs.length ? "mixed" : "";
+    }
+    tagChips();
+  }
+  function mosSetStatus(stt) {
+    for (const id of mselIds()) { if (stt === "todo") delete mos.status[id]; else mos.status[id] = stt; }
+    mosSave(); redraw();
+  }
+  // the selected tiles as rows to paste: tile, RA, Dec, status (and your labels, when any)
+  async function mosCopySel() {
+    const { rows } = mosTiles(), sel = rows.filter((r) => st.msel.has(r.id)).sort((a, b) => a.order - b.order);
+    if (!sel.length) return;
+    const tagsTxt = (r) => tagsOf(r.id).map((t) => t.text).join(", "), withTags = sel.some((r) => tagsOf(r.id).length);
+    const head = ["tile", "RA (J2000)", "Dec (J2000)", "status"].concat(withTags ? ["labels"] : []);
+    const lines = sel.map((r) => [r.label, fmtRA(r.ra), fmtDec(r.dec), MOS[r.status].name].concat(withTags ? [tagsTxt(r)] : []));
+    const cell = "border:1px solid #d9d9d9;padding:4px 8px";
+    const html = `<table style="border-collapse:collapse;font-family:'Times New Roman',serif;font-size:11pt"><tr>${head.map((h) => `<th style="${cell}">${esc(h)}</th>`).join("")}</tr>`
+      + lines.map((l) => `<tr>${l.map((x) => `<td style="${cell}">${esc(x)}</td>`).join("")}</tr>`).join("") + "</table>";
+    await clip(html, [head].concat(lines).map((l) => l.join("\t")).join("\n") + "\n");
+    flash(`copied ${sel.length} tile${sel.length > 1 ? "s" : ""}`);
+  }
+  function flash(t) { const m = el("fMosMsg"); if (!m) return; m.className = "note"; m.textContent = t; setTimeout(() => { if (el("fMosMsg") && el("fMosMsg").textContent === t) el("fMosMsg").textContent = ""; }, 2500); }
+  // HTML and plain text on the clipboard (a table in a document, tab-separated in a spreadsheet)
+  async function clip(html, tsv) {
+    try {
+      await navigator.clipboard.write([new ClipboardItem({ "text/html": new Blob([html], { type: "text/html" }),
+                                                           "text/plain": new Blob([tsv], { type: "text/plain" }) })]);
+    } catch (e) {                                    // older browsers, or a page opened from disk: copy a selection
+      const box = document.createElement("div");
+      box.contentEditable = "true"; box.innerHTML = html;
+      box.style.cssText = "position:fixed;left:-9999px;top:0";
+      document.body.appendChild(box);
+      const range = document.createRange(); range.selectNodeContents(box);
+      const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(range);
+      try { document.execCommand("copy"); } catch (e2) { /* nothing else to try */ }
+      sel.removeAllRanges(); box.remove();
+    }
+  }
+
+  /* ---- labels of your own: free text and a colour, any number per tile, beside the status ------------------- */
+  const TAG_COLS = ["#7c3aed", "#db2777", "#0891b2", "#ea580c", "#16a34a", "#2563eb", "#a16207", "#475569"];
+  const tagsOf = (id) => (mos.tagOf[id] || []).map((k) => mos.tags.find((t) => t.id === k)).filter(Boolean);
+  function tagNew(text, col) {
+    text = String(text || "").trim(); if (!text) return;
+    let n = 1; while (mos.tags.some((t) => t.id === "L" + n)) n++;
+    mos.tags.push({ id: "L" + n, text: text.slice(0, 40), col: /^#[0-9a-f]{6}$/i.test(col) ? col : TAG_COLS[(n - 1) % TAG_COLS.length] });
+    mosSave(); tagChips();
+  }
+  // a label clicked: put on every selected tile, or taken off them when all of them have it
+  function tagToggle(k) {
+    const ids = mselIds(); if (!ids.length) return;
+    const all = ids.every((id) => (mos.tagOf[id] || []).includes(k));
+    for (const id of ids) {
+      const a = (mos.tagOf[id] || []).filter((x) => x !== k);
+      if (!all) a.push(k);
+      if (a.length) mos.tagOf[id] = a; else delete mos.tagOf[id];
+    }
+    mosSave(); redraw();
+  }
+  function tagDelete(k) {
+    mos.tags = mos.tags.filter((t) => t.id !== k);
+    for (const id of Object.keys(mos.tagOf)) { const a = mos.tagOf[id].filter((x) => x !== k); if (a.length) mos.tagOf[id] = a; else delete mos.tagOf[id]; }
+    mosSave(); redraw();
+  }
+  // a label on tiles is deleted on a second click (the page uses no dialog boxes)
+  function confirmTag(t) {
+    const n = Object.values(mos.tagOf).filter((a) => a.includes(t.id)).length;
+    if (!n || st.tagDel === t.id) { st.tagDel = null; return true; }
+    st.tagDel = t.id; flash(`“${t.text}” is on ${n} tile${n > 1 ? "s" : ""}: click × again to delete it`);
+    setTimeout(() => { if (st.tagDel === t.id) st.tagDel = null; }, 4000);
+    return false;
+  }
+  function tagChips() {
+    const box = el("fMosTagList"); if (!box) return;
+    const ids = mselIds();
+    box.innerHTML = mos.tags.length ? mos.tags.map((t) => {
+      const on = ids.length && ids.every((id) => (mos.tagOf[id] || []).includes(t.id));
+      const n = Object.values(mos.tagOf).filter((a) => a.includes(t.id)).length;
+      return `<span class="mtag-chip${on ? " on" : ""}" style="--tc:${t.col}"><button type="button" data-tag="${t.id}" title="${ids.length ? (on ? "take it off the selected tiles" : "put it on the selected tiles") : "select tiles first"}"${ids.length ? "" : " disabled"}><i></i>${esc(t.text)}<small>${n}</small></button>`
+        + `<button type="button" class="mtag-x" data-tagdel="${t.id}" title="delete this label (from every tile)" aria-label="delete ${esc(t.text)}">×</button></span>`;
+    }).join("") : '<span class="note">none yet</span>';
+  }
+
+  /* ---- placing tiles by hand: move, turn, reorder, reset ----------------------------------------------------- */
+  // a tile at sky offset (e, n) [arcsec from the mosaic centre], turned rot [deg] on the mosaic's PA
+  function placeTile(id, e, n, rot) {
+    const [fe, fn] = FoV.rot(e, n, -framePA());
+    mos.place[id] = { e: +fe.toFixed(3), n: +fn.toFixed(3), rot: +(((rot + 540) % 360) - 180).toFixed(3) };
+  }
+  function mosTurn(deg, relative) {
+    const T = mosaicT();
+    for (const t of T.tiles) if (st.msel.has(t.id)) placeTile(t.id, t.e, t.n, relative ? t.rot + deg : deg);
+    mosSave(); redraw();
+  }
+  function mosResetPlace() {
+    mos.place = {}; mos.names = {}; mos.namesGrid = null;
+    mosSave(); redraw();
+    flash("tiles back on the grid, with their grid labels");
+  }
+  // new labels and observing order from where the tiles are: each tile to the nearest column and row of the grid's
+  // step (columns A, B, ... from East to West, rows 1, 2, ... from North to South, in the mosaic's own frame); the
+  // order snakes along the rows as the grid's does. Two tiles on one place: the second gets ·2.
+  function mosReorder() {
+    const T = mosaicT(), B = T.box, pa = mosPaNow(), sx = T.sx || B.w, sy = T.sy || B.h;
+    const P = T.tiles.map((t) => { const [x, y] = FoV.rot(t.e, t.n, -pa); return { id: t.id, x, y }; });
+    const x0 = Math.max(...P.map((q) => q.x)), y0 = Math.max(...P.map((q) => q.y));
+    for (const q of P) { q.i = Math.round((x0 - q.x) / sx); q.j = Math.round((y0 - q.y) / sy); }
+    const nc = Math.max(...P.map((q) => q.i)) + 1, nr = Math.max(...P.map((q) => q.j)) + 1;
+    const names = {}, used = new Map();
+    P.slice().sort((a, b) => a.j - b.j || b.x - a.x).forEach((q) => {
+      const base = FoV.colName(q.i) + (q.j + 1), k = (used.get(base) || 0) + 1;
+      used.set(base, k);
+      names[q.id] = { label: k > 1 ? base + "·" + k : base, col: q.i, row: q.j };
+    });
+    P.slice().sort((a, b) => a.j - b.j || (a.j % 2 ? a.x - b.x : b.x - a.x)).forEach((q, k) => { names[q.id].order = k + 1; });
+    const dup = [...used.values()].some((k) => k > 1);
+    mos.names = names; mos.namesGrid = dup ? null : [nc, nr];
+    mosSave(); redraw();
+    flash(dup ? `relabelled: ${nc} × ${nr}; some places hold two tiles (·2), so the table lists them` : `relabelled: ${nc} × ${nr}, by where the tiles are`);
+  }
+  function setManual(on) {
+    st.mman = !!on;
+    const b = el("fMosMan"); if (b) { b.setAttribute("aria-pressed", String(st.mman)); b.classList.toggle("on", st.mman); }
+    if (el("fMosManRow")) el("fMosManRow").hidden = !st.mman;
+    if (st.js && st.js.mosaic) redraw();
   }
 
   function redrawMosaic() {
@@ -2085,15 +2280,23 @@ const Field = (() => {
     out.push(`<defs><g id="mosTile">${shapes.map((rg) => (rg.shape === "circle"
       ? `<circle cx="${-rg.c[0]}" cy="${-rg.c[1]}" r="${rg.r}" ${NS}/>` : `<polygon points="${pts(rg)}" ${NS}/>`)).join("")}</g></defs>`);
     out.push(`<g transform="translate(${fx} ${fy})">`);
+    const man = st.mman, tr = (t) => `translate(${(-t.e).toFixed(2)} ${(-t.n).toFixed(2)})${t.rot ? ` rotate(${(-t.rot).toFixed(3)})` : ""}`;
     for (const t of T.tiles) {
-      const s = MOS[mos.status[t.label] || "todo"];
-      out.push(`<use href="#mosTile" class="drag-field" data-drag="mosaic" data-tile="${esc(t.label)}" transform="translate(${(-t.e).toFixed(2)} ${(-t.n).toFixed(2)})" fill="${s.fill}" stroke="${s.stroke}" stroke-width="1.2"><title>${esc(t.label)} · ${s.name} · click to change it, drag to move the mosaic</title></use>`);
+      const s = MOS[mos.status[t.id] || "todo"], tg = tagsOf(t.id);
+      out.push(`<use href="#mosTile" class="drag-field${st.msel.has(t.id) ? " msel" : ""}${man ? " man" : ""}" data-drag="${man ? "tiles" : "mosaic"}" data-tile="${esc(t.id)}" transform="${tr(t)}" fill="${s.fill}" stroke="${s.stroke}" stroke-width="1.2">`
+        + `<title>${esc(t.label)} · ${s.name}${tg.length ? " · " + esc(tg.map((x) => x.text).join(", ")) : ""}${t.rot ? ` · turned ${+t.rot.toFixed(2)}°` : ""} · click to select (Ctrl+click: add), `
+        + `${man ? "drag to move the selected tiles, Shift + scroll to turn them" : "drag to move the mosaic"}</title></use>`);
+      if (tg.length) out.push(`<use href="#mosTile" transform="${tr(t)}" fill="none" stroke="${tg[0].col}" stroke-width="3" pointer-events="none"/>`);
     }
     const [bx, by] = mosBoxOff(), tile = Math.min(T.box.w, T.box.h);
     const lf = Math.min(fs * 1.05, tile * 0.16);
     if (tile / (2 * half) > 0.035)                 // labels only while the tiles are big enough to hold them
-      for (const t of T.tiles)
-        out.push(`<text x="${-(t.e + bx)}" y="${-(t.n + by)}" font-size="${lf}" font-weight="700" fill="#fff" text-anchor="middle" dominant-baseline="central" paint-order="stroke" stroke="#0b1424" stroke-width="${lf * 0.14}" pointer-events="none">${esc(t.label)}</text>`);
+      for (const t of T.tiles) {
+        const [ox, oy] = t.rot ? FoV.rot(bx, by, t.rot) : [bx, by], x = -(t.e + ox), y = -(t.n + oy), tg = tagsOf(t.id);
+        out.push(`<text x="${x}" y="${y}" font-size="${lf}" font-weight="700" fill="#fff" text-anchor="middle" dominant-baseline="central" paint-order="stroke" stroke="#0b1424" stroke-width="${lf * 0.14}" pointer-events="none">${esc(t.label)}</text>`);
+        if (tg.length) out.push(`<text x="${x}" y="${y + lf * 1.05}" font-size="${lf * 0.62}" font-weight="700" text-anchor="middle" dominant-baseline="central" paint-order="stroke" stroke="#0b1424" stroke-width="${lf * 0.1}" pointer-events="none">`
+          + tg.map((g, k) => `<tspan fill="${g.col}">${k ? " · " : ""}${esc(g.text)}</tspan>`).join("") + "</text>");
+      }
     const c = fs * 0.5;                              // the mosaic's centre
     out.push(`<g stroke="#E2A123" stroke-width="1.4" pointer-events="none"><line ${NS} x1="${-c}" y1="0" x2="${c}" y2="0"/><line ${NS} x1="0" y1="${-c}" x2="0" y2="${c}"/></g>`);
     out.push("</g>");
@@ -2120,8 +2323,9 @@ const Field = (() => {
     el("fOffVal").textContent = fmtOff();
     el("fMosN").textContent = String(T.tiles.length);
     const C = mos.custom, f1 = (x) => (x == null ? "—" : x.toFixed(1) + "%");
-    el("fMosNNote").textContent = !C ? `${mos.cols} × ${mos.rows} · serpentine from A1`
-      : C.regular ? `${C.cols} × ${C.rows} · imported` : "imported · fixed positions";
+    const nPl = Object.keys(mos.place).length, rel = Object.keys(mos.names).length ? " · relabelled" : "";
+    el("fMosNNote").textContent = (!C ? `${mos.cols} × ${mos.rows} · serpentine from A1`
+      : C.regular ? `${C.cols} × ${C.rows} · imported` : "imported · fixed positions") + (nPl ? ` · ${nPl} placed by hand` : "") + rel;
     el("fMosSize").textContent = `${(T.width / 60).toFixed(1)}′ × ${(T.height / 60).toFixed(1)}′`;
     if (!C) el("fMosStep").textContent = `step ${T.sx.toFixed(1)}″ × ${T.sy.toFixed(1)}″ · overlap ${mos.ov}%`;
     else { const [oe, on] = impOv();
@@ -2129,7 +2333,7 @@ const Field = (() => {
         : "not a regular grid: overlaps vary"; }
     if (el("fMosPA")) el("fMosPA").textContent = String(+mosPaNow().toFixed(1));
     const cnt = {};
-    for (const t of T.tiles) { const s = mos.status[t.label] || "todo"; cnt[s] = (cnt[s] || 0) + 1; }
+    for (const t of T.tiles) { const s = mos.status[t.id] || "todo"; cnt[s] = (cnt[s] || 0) + 1; }
     el("fMosDone").textContent = `${(cnt.done || 0) + (cnt.observed || 0)} / ${T.tiles.length}`;
     el("fMosCounts").textContent = MOS_ORDER.filter((s) => s !== "todo" && cnt[s]).map((s) => `${cnt[s]} ${MOS[s].name}`).join(" · ") || "observed (reduced or not) / all";
     el("fReset").hidden = !(st.fo.e || st.fo.n);
@@ -2138,37 +2342,44 @@ const Field = (() => {
     el("fViewGuider").hidden = true;
     el("fGuide").innerHTML = "";
     el("fLegend").innerHTML = MOS_ORDER.map((s) => `<span><i class="dot" style="background:${MOS[s].fill};border:1px solid ${MOS[s].stroke}"></i>${MOS[s].name}</span>`).join("")
-      + '<span><i class="dot" style="background:#fbd38d"></i>target · gold cross: mosaic centre</span>';
-    el("fHelp").innerHTML = "Drag the sky to pan, scroll or use +/− to zoom, double-click to recentre. Drag a tile to move the whole mosaic; "
-      + "<b>click</b> a tile to change its status. <b>Center</b> puts the mosaic back on the target.";
+      + '<span><i class="dot" style="background:#fbd38d"></i>target · gold cross: mosaic centre</span>'
+      + '<span><i class="dot" style="background:none;border:2px solid #fff;box-shadow:0 0 0 1px #0b1424"></i>selected</span>'
+      + (mos.tags.length ? "<span>thick outline: your first label</span>" : "");
+    el("fHelp").innerHTML = "Drag the sky to pan, scroll or use +/− to zoom, double-click to recentre. <b>Click</b> a tile to select it "
+      + "(Ctrl+click adds), then set its status or labels with the buttons by the table. "
+      + (st.mman ? "<b>Manual placement</b>: drag a tile to move the selected tiles, Shift + scroll over them to turn them."
+                 : "Drag a tile to move the whole mosaic; <b>Center</b> puts it back on the target.");
     mosTable(T);
   }
 
   // the table, as AstroMosaic gives it (and as it goes into the observing log)
   // the tile at column i, row j of a grid (an imported grid keeps its own labels)
   function tileAt(T, i, j) {
-    if (!mos.custom) return T.tiles[j * mos.cols + i];
-    return T.tiles.find((t) => t.col === i && t.row === j);
+    if (!T._pos) T._pos = new Map(T.tiles.map((t) => [t.col + "," + t.row, t]));
+    return T._pos.get(i + "," + j);
   }
   function mosTable(T) {
     const G = mosGrid();
-    const cell = (t) => { const [ra, dec] = tileRaDec(t), s = mos.status[t.label] || "todo";
-      return `<td data-tile="${esc(t.label)}" class="mos-${s}" title="${esc(t.label)} · ${MOS[s].name} · #${t.order} in the observing order · click to change">`
-        + `${fmtRA(ra)}<br>${fmtDec(dec)}</td>`; };
+    const cell = (t, ci, ri) => { const [ra, dec] = tileRaDec(t), s = mos.status[t.id] || "todo", tg = tagsOf(t.id);
+      return `<td data-tile="${esc(t.id)}" data-ci="${ci}" data-ri="${ri}" class="mos-${s}${st.msel.has(t.id) ? " sel" : ""}${t.moved ? " moved" : ""}"`
+        + ` title="${esc(t.label)} · ${MOS[s].name} · #${t.order} in the observing order${t.moved ? " · placed by hand" + (t.rot ? `, turned ${+t.rot.toFixed(2)}°` : "") : ""}`
+        + `${tg.length ? " · " + esc(tg.map((x) => x.text).join(", ")) : ""} · click to select, drag across cells, Ctrl+click to add">`
+        + `${fmtRA(ra)}<br>${fmtDec(dec)}${tg.length ? `<span class="mtags">${tg.map((g) => `<i style="background:${g.col}">${esc(g.text)}</i>`).join("")}</span>` : ""}</td>`; };
     let h;
     if (G) {
       h = `<tr><th></th>${Array.from({ length: G[0] }, (_, i) => `<th>${FoV.colName(i)}</th>`).join("")}</tr>`;
       for (let j = 0; j < G[1]; j++) {
         h += `<tr><th>${j + 1}</th>`;
-        for (let i = 0; i < G[0]; i++) { const t = tileAt(T, i, j); h += t ? cell(t) : "<td></td>"; }
+        for (let i = 0; i < G[0]; i++) { const t = tileAt(T, i, j); h += t ? cell(t, i, j) : "<td></td>"; }
         h += "</tr>";
       }
     } else {
       h = "<tr><th>tile</th><th>RA, Dec (J2000)</th></tr>"
-        + T.tiles.slice().sort((a, b) => a.order - b.order).map((t) => `<tr><th>${esc(t.label)}</th>${cell(t)}</tr>`).join("");
+        + T.tiles.slice().sort((a, b) => a.order - b.order).map((t, k) => `<tr><th>${esc(t.label)}</th>${cell(t, 0, k)}</tr>`).join("");
     }
     el("fTable").innerHTML = h;
     el("fTable").classList.add("mos-grid");
+    mosSelBar();
     if (!el("fMosBar")) {
       el("fMiss").innerHTML = `<div class="fld-bar" id="fMosBar">
           <button class="btn-primary btn-sm" id="fMosCopy" type="button" title="paste into Google Docs or a spreadsheet">Copy table</button>
@@ -2188,6 +2399,35 @@ const Field = (() => {
             <span class="note">RA in hours (or degrees), Dec in degrees, J2000. The tiles stay where these centres put them.</span></div>
         </div>`;
     }
+  }
+
+  // above the table: what to do with the selected tiles, your labels, placing tiles by hand
+  function mosSelBar() {
+    const box = el("fMosSel"); box.hidden = false;
+    if (!el("fMosSelN")) {
+      box.innerHTML = `<div class="mos-sel-row"><span class="note" id="fMosSelN"></span>
+          <button class="btn-ghost btn-sm" id="fMosSelAll" type="button">all</button>
+          <button class="btn-ghost btn-sm" id="fMosSelNone" type="button" data-need-sel>none</button>
+          <button class="btn-primary btn-sm" id="fMosSelCopy" type="button" data-need-sel title="the selected tiles as rows: tile, RA, Dec, status (and your labels), for a spreadsheet or a document">Copy selection</button></div>
+        <div class="mos-sel-row"><span class="mos-sel-lab">Status</span>
+          ${MOS_ORDER.map((k) => `<button class="btn-ghost btn-sm mos-st" type="button" data-st="${k}" data-need-sel style="--sf:${MOS[k].fill};--ss:${MOS[k].stroke}"><i></i>${MOS[k].name}</button>`).join("")}</div>
+        <div class="mos-sel-row"><span class="mos-sel-lab">Labels</span><span id="fMosTagList" class="mtag-list"></span>
+          <span class="mtag-new"><input type="text" id="fMosTagText" maxlength="40" placeholder="new label" aria-label="text of a new label">
+          <input type="color" id="fMosTagCol" value="${TAG_COLS[mos.tags.length % TAG_COLS.length]}" aria-label="colour of the new label">
+          <button class="btn-ghost btn-sm" id="fMosTagAdd" type="button">Add</button></span></div>
+        <div class="mos-sel-row"><button class="btn-ghost btn-sm" id="fMosMan" type="button" aria-pressed="false" title="select tiles and drag them anywhere; turn them one by one">Manual placement</button>
+          <span class="mos-man" id="fMosManRow" hidden><label class="mos-lab">Turn selected <span class="ff-pair"><input type="number" id="fMosTurn" step="0.5" min="-180" max="180" data-need-sel aria-label="the selected tiles' own turn, degrees, on top of the mosaic's PA"> °</span></label>
+            <button class="btn-ghost btn-sm" type="button" data-turn="-1" data-need-sel title="1° toward the East's opposite (clockwise on the sky view)">−1°</button>
+            <button class="btn-ghost btn-sm" type="button" data-turn="1" data-need-sel title="1° more (North through East)">+1°</button></span>
+          <button class="btn-ghost btn-sm" id="fMosReorder" type="button" title="new labels and observing order from where the tiles are now: columns A, B, … East to West, rows 1, 2, … North to South">Reorder tiles</button>
+          <button class="btn-ghost btn-sm" id="fMosResetPl" type="button" title="every tile back on the grid, unturned, with its grid label">Reset placement</button></div>`;
+    }
+    el("fMosMan").setAttribute("aria-pressed", String(st.mman)); el("fMosMan").classList.toggle("on", st.mman);
+    el("fMosManRow").hidden = !st.mman;
+    const moved = Object.keys(mos.place).length, renamed = Object.keys(mos.names).length;
+    el("fMosResetPl").disabled = !moved && !renamed;
+    el("fMosResetPl").textContent = moved ? `Reset placement (${moved})` : "Reset placement";
+    mselUI();
   }
 
   /* ---- loading a mosaic: SkyBound's JSON or CSV, a pasted table, DS9 regions, an Aladin FoV ---- */
@@ -2236,7 +2476,9 @@ const Field = (() => {
     const tiles = o.tiles.filter((x) => isFinite(x.ra) && isFinite(x.dec)).map((x, k) => ({ label: String(x.label || k + 1), ra: +x.ra, dec: +x.dec,
       status: x.status, order: +x.order || k + 1, col: Number.isInteger(x.col) ? x.col : undefined, row: Number.isInteger(x.row) ? x.row : undefined }));
     return { kind: "json", src, tiles, fovName: o.instrument && o.instrument.name, grid: o.grid || null,
-             w: o.tile && +o.tile.w, h: o.tile && +o.tile.h, pa: isFinite(o.pa) ? +o.pa : null, target: o.target || null };
+             w: o.tile && +o.tile.w, h: o.tile && +o.tile.h, pa: isFinite(o.pa) ? +o.pa : null, target: o.target || null,
+             centre: o.centre && isFinite(o.centre.ra) && isFinite(o.centre.dec) ? [+o.centre.ra, +o.centre.dec] : null,
+             state: o.skybound && typeof o.skybound === "object" ? o.skybound : null };
   }
   function parseMosCsv(t, src) {
     const lines = t.split(/\r?\n/), comm = lines.filter((l) => l.trim().startsWith("#")).join("\n");
@@ -2403,6 +2645,15 @@ const Field = (() => {
     const F = fitGrid(P), status = {};
     for (const x of P) if (x.status && MOS[x.status] && x.status !== "todo") status[x.label] = x.status;
     const key = `mos|${st.fov.id}|${fieldTarget()}`, all = mosAll();
+    // SkyBound's own JSON (v1.11.0 on) for this instrument: the mosaic as it was saved, around this target
+    if (p.kind === "json" && p.state && ours && (p.state.custom || p.state.cols)) {
+      all[key] = { ...p.state, off: { e: off[0], n: off[1] }, saved: new Date().toISOString() };
+      try { localStorage.setItem(MOS_STORE, JSON.stringify(all)); } catch (e) { /* this visit only */ }
+      mos.key = null; computeMosaic(false); preset("field");
+      const nm = Object.keys(p.state.place || {}).length, nt = (p.state.tags || []).length;
+      say("", `<b>${esc(src)}</b>: SkyBound's mosaic restored as it was saved${nm ? `, ${nm} tile${nm > 1 ? "s" : ""} placed by hand` : ""}${nt ? `, ${nt} label${nt > 1 ? "s" : ""}` : ""}.`);
+      return;
+    }
     // SkyBound's own file for this instrument, a regular grid at the same PA: an ordinary mosaic again
     const own = p.grid && isFinite(p.grid.overlap) && ours && Math.abs((p.pa || 0) - mosPA()) < 0.05;
     if (own) {
@@ -2486,21 +2737,26 @@ const Field = (() => {
       grid: C ? (C.regular ? { cols: C.cols, rows: C.rows, step_e: C.sx, step_n: C.sy } : null) : { cols: mos.cols, rows: mos.rows, overlap: mos.ov },
       imported: C ? { from: C.src, regular: C.regular } : null,
       tiles: rows.slice().sort((a, b) => a.order - b.order).map((r) => ({ label: r.label, order: r.order, col: r.col, row: r.row,
-        ra: +r.ra.toFixed(7), dec: +r.dec.toFixed(7), status: r.status })) };
+        ra: +r.ra.toFixed(7), dec: +r.dec.toFixed(7), status: r.status, ...(r.rot ? { pa: +(mosPaNow() + r.rot).toFixed(3) } : {}),
+        ...(tagsOf(r.id).length ? { labels: tagsOf(r.id).map((g) => g.text) } : {}) })),
+      labels: mos.tags.map((g) => ({ text: g.text, colour: g.col })),
+      skybound: mosState() };
     saveText(JSON.stringify(o, null, 1) + "\n", mosName() + ".json", "application/json");
   }
 
   /* ---- mosaic exports ------------------------------------------------------- */
   function mosTiles() {
     const T = mosaicT();
-    return { T, rows: T.tiles.map((t) => { const [ra, dec] = tileRaDec(t); return { ...t, ra, dec, status: mos.status[t.label] || "todo" }; }) };
+    return { T, rows: T.tiles.map((t) => { const [ra, dec] = tileRaDec(t); return { ...t, ra, dec, status: mos.status[t.id] || "todo" }; }) };
   }
   const mosName = () => `mosaic_${slug(st.js._label || st.js.target.text || "target")}_${slug(st.fov.instrument || st.fov.name)}`;
 
+  // a tile's shapes turned by its own turn, around its pointing
+  const turned = (rg, rot) => (!rot ? rg : rg.shape === "circle" ? { ...rg, c: FoV.rot(rg.c[0], rg.c[1], rot) } : { ...rg, pts: rg.pts.map(([a, b]) => FoV.rot(a, b, rot)) });
   async function mosCopy() {
     const { rows } = mosTiles(), cell = "border:1px solid #d9d9d9;padding:4px 8px;text-align:center;vertical-align:middle", G = mosGrid();
     const byPos = new Map(rows.map((r) => [r.col + "," + r.row, r]));
-    const at = (i, j) => (mos.custom ? byPos.get(i + "," + j) : rows[j * mos.cols + i]);
+    const at = (i, j) => byPos.get(i + "," + j);
     const mark = (r, s) => (MOS[r.status].doc ? `<span style="background:${MOS[r.status].doc}">${s}</span>` : s);
     let html = `<table style="border-collapse:collapse;font-family:'Times New Roman',serif;font-size:11pt">`, tsv = "";
     if (G) {
@@ -2530,21 +2786,8 @@ const Field = (() => {
     const used = MOS_ORDER.filter((s) => s !== "todo" && rows.some((r) => r.status === s));
     if (used.length)
       html += "<p>" + used.map((s) => `<span style="background:${MOS[s].doc}">&nbsp;${MOS[s].name}&nbsp;</span>`).join(" &nbsp; ") + "</p>";
-    try {
-      await navigator.clipboard.write([new ClipboardItem({ "text/html": new Blob([html], { type: "text/html" }),
-                                                           "text/plain": new Blob([tsv], { type: "text/plain" }) })]);
-    } catch (e) {                                    // older browsers, or a page opened from disk: copy a selection
-      const box = document.createElement("div");
-      box.contentEditable = "true"; box.innerHTML = html;
-      box.style.cssText = "position:fixed;left:-9999px;top:0";
-      document.body.appendChild(box);
-      const range = document.createRange(); range.selectNodeContents(box);
-      const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(range);
-      try { document.execCommand("copy"); } catch (e2) { /* nothing else to try */ }
-      sel.removeAllRanges(); box.remove();
-    }
-    el("fMosMsg").textContent = "copied: paste it into the log";
-    setTimeout(() => { if (el("fMosMsg")) el("fMosMsg").textContent = ""; }, 2500);
+    await clip(html, tsv);
+    flash("copied: paste it into the log");
   }
 
   function mosCsv() {
@@ -2558,8 +2801,9 @@ const Field = (() => {
     const lines = rows.slice().sort((a, b) => a.order - b.order).map((r) => [r.order, `"${String(r.label).replace(/"/g, '""')}"`,
       Number.isInteger(r.col) ? FoV.colName(r.col) : "", Number.isInteger(r.row) ? r.row + 1 : "",
       r.ra.toFixed(6), r.dec.toFixed(6), fmtRA(r.ra), fmtDec(r.dec), r.e.toFixed(1), r.n.toFixed(1),
-      (st.fo.e + r.e).toFixed(1), (st.fo.n + r.n).toFixed(1), r.status].join(","));
-    saveText(head.join("\n") + "\norder,tile,column,row,ra_deg,dec_deg,ra_hms,dec_dms,dE_centre,dN_centre,dE_target,dN_target,status\n"
+      (st.fo.e + r.e).toFixed(1), (st.fo.n + r.n).toFixed(1), r.status, (mosPaNow() + r.rot).toFixed(2),
+      `"${tagsOf(r.id).map((g) => g.text).join("; ").replace(/"/g, '""')}"`].join(","));
+    saveText(head.join("\n") + "\norder,tile,column,row,ra_deg,dec_deg,ra_hms,dec_dms,dE_centre,dN_centre,dE_target,dN_target,status,pa,labels\n"
       + lines.join("\n") + "\n", mosName() + ".csv", "text/csv");
   }
 
@@ -2570,7 +2814,7 @@ const Field = (() => {
     const [cra, cdec] = FoV.fromTangent(st.fo.e, st.fo.n, tg.ra, tg.dec), x = (v) => v.toFixed(2);
     const res = [];
     for (const r of rows)
-      P.science.forEach((rg, k) => {
+      P.science.map((rg) => turned(rg, r.rot)).forEach((rg, k) => {
         const id = `${r.label}${P.science.length > 1 ? "_" + (k + 1) : ""}`;
         if (rg.shape === "circle") {
           res.push(`  <RESOURCE ID="${id}" name="${id}"><TABLE utype="dal:footprint.geom.segment">
@@ -2617,7 +2861,7 @@ ${res.join("\n")}
     const [bx, by] = mosBoxOff();
     for (const r of rows) {
       const colr = { todo: "yellow", priority: "orange", observed: "cyan", done: "green", redo: "red" }[r.status];
-      for (const rg of P.science) {
+      for (const rg of P.science.map((q) => turned(q, r.rot))) {
         if (rg.shape === "circle") {
           const [ra, dec] = sky(r.e + rg.c[0], r.n + rg.c[1]);
           out.push(`circle(${ra.toFixed(6)},${dec.toFixed(6)},${rg.r.toFixed(2)}") # color=${colr}`);
@@ -2625,8 +2869,8 @@ ${res.join("\n")}
           out.push(`polygon(${rg.pts.map(([a, b]) => sky(r.e + a, r.n + b).map((v) => v.toFixed(6)).join(",")).join(",")}) # color=${colr}`);
         }
       }
-      const [lra, ldec] = sky(r.e + bx, r.n + by);
-      out.push(`# text(${lra.toFixed(6)},${ldec.toFixed(6)}) text={${r.label}} color=${colr}`);
+      const [ox, oy] = r.rot ? FoV.rot(bx, by, r.rot) : [bx, by], [lra, ldec] = sky(r.e + ox, r.n + oy), tg = tagsOf(r.id);
+      out.push(`# text(${lra.toFixed(6)},${ldec.toFixed(6)}) text={${r.label}${tg.length ? " " + tg.map((g) => g.text).join(", ").replace(/[{}]/g, "") : ""}} color=${colr}`);
     }
     saveText(`# Region file format: DS9 version 4.1\n# SkyBound mosaic: ${mosDesc()}\nglobal width=1 font="helvetica 10 bold"\nfk5\n`
       + out.join("\n") + "\n", mosName() + ".reg", "text/plain");
@@ -2647,7 +2891,8 @@ ${res.join("\n")}
     el("fMosRow").hidden = !mosaic; el("fMosIntro").hidden = !mosaic;
     el("fBandWrap").hidden = mosaic;
     for (const id of ["fTabs", "fModeLab", "fModeTipWrap"]) el(id).hidden = !s4 || mosaic;
-    el("fPaWrap").hidden = s4;
+    el("fPaWrap").hidden = s4 && !mosaic;              // SPARC4's mosaic turns; its field is s4field's, at PA 0
+    el("fPa").value = String(mosaic && s4 ? +mos.pa || 0 : st.fpa);
     el("fGenIntro").hidden = s4 || mosaic;
     el("fBand").value = FoV.settingsOf(st.fov).band;
     if (mosaic) {
@@ -2993,6 +3238,12 @@ ${res.join("\n")}
     });
     const setPA = (v, typing) => {
       v = parseFloat(v);
+      if (st.mode === "mosaic" && isS4()) {            // SPARC4's mosaic PA, kept with the mosaic
+        mos.pa = isFinite(v) ? Math.round((((v % 360) + 360) % 360) * 100) / 100 : 0;
+        if (!typing) el("fPa").value = String(mos.pa);
+        mosSave(); if (st.js && st.js.mosaic) { mosControls(); preset("field"); }
+        return;
+      }
       st.fpa = isFinite(v) ? Math.round((((v % 360) + 360) % 360) * 100) / 100 : 0;
       if (!typing) el("fPa").value = String(st.fpa);
       if (!st.ppaTouched) st.ppa = defaultPPA();
@@ -3046,9 +3297,53 @@ ${res.join("\n")}
     });
     for (const id of ["fImpW", "fImpH", "fImpPA"]) el(id).addEventListener("change", impFromInputs);
     el("fImpDrop").addEventListener("click", impDrop);
-    el("fTable").addEventListener("click", (ev) => {
+    // choosing tiles on the table: click, drag a rectangle across cells, Ctrl+click to add or take one off, Shift+click
+    // for the rectangle from the last cell clicked
+    const cellOf = (x, y) => { const e = document.elementFromPoint(x, y); return e && e.closest && e.closest("#fTable td[data-tile]"); };
+    const rect = (a, b) => [...document.querySelectorAll("#fTable td[data-tile]")].filter((td) => {
+      const i = +td.dataset.ci, j = +td.dataset.ri;
+      return i >= Math.min(a.i, b.i) && i <= Math.max(a.i, b.i) && j >= Math.min(a.j, b.j) && j <= Math.max(a.j, b.j);
+    }).map((td) => td.getAttribute("data-tile"));
+    el("fTable").addEventListener("pointerdown", (ev) => {
       const td = ev.target.closest("td[data-tile]");
-      if (td && st.js && st.js.mosaic) mosCycle(td.getAttribute("data-tile"));
+      if (!td || !st.js || !st.js.mosaic || ev.button > 0) return;
+      ev.preventDefault();                                 // no text selection while dragging across cells
+      const here = { i: +td.dataset.ci, j: +td.dataset.ri }, add = ev.ctrlKey || ev.metaKey, id = td.getAttribute("data-tile");
+      if (ev.shiftKey && st.manchor) { mselSet(rect(st.manchor, here), add); return; }
+      const base = add ? new Set(st.msel) : new Set();
+      if (add) mselToggle(id); else mselSet([id], false);
+      st.manchor = here;
+      st.tdrag = { here, base, add, moved: false };
+    });
+    document.addEventListener("pointermove", (ev) => {
+      const d = st.tdrag; if (!d) return;
+      const td = cellOf(ev.clientX, ev.clientY); if (!td) return;
+      const to = { i: +td.dataset.ci, j: +td.dataset.ri };
+      if (to.i === d.here.i && to.j === d.here.j && !d.moved) return;
+      d.moved = true;
+      st.msel = new Set(d.base); mselSet(rect(d.here, to), true);
+    });
+    document.addEventListener("pointerup", () => { st.tdrag = null; });
+    document.addEventListener("keydown", (ev) => {
+      if (ev.key === "Escape" && st.msel.size && st.js && st.js.mosaic && !/INPUT|TEXTAREA|SELECT/.test((ev.target.tagName || ""))) mselSet([], false);
+    });
+    el("fMosSel").addEventListener("click", (ev) => {
+      const b = ev.target.closest("button"); if (!b || b.disabled) return;
+      if (b.id === "fMosSelAll") mselSet(mosaicT().tiles.map((t) => t.id), false);
+      else if (b.id === "fMosSelNone") mselSet([], false);
+      else if (b.id === "fMosSelCopy") mosCopySel();
+      else if (b.dataset.st) mosSetStatus(b.dataset.st);
+      else if (b.dataset.tag) tagToggle(b.dataset.tag);
+      else if (b.dataset.tagdel) { const t = mos.tags.find((x) => x.id === b.dataset.tagdel); if (t && confirmTag(t)) tagDelete(t.id); }
+      else if (b.id === "fMosTagAdd") { tagNew(el("fMosTagText").value, el("fMosTagCol").value); el("fMosTagText").value = ""; el("fMosTagCol").value = TAG_COLS[mos.tags.length % TAG_COLS.length]; }
+      else if (b.id === "fMosMan") setManual(!st.mman);
+      else if (b.dataset.turn) mosTurn(+b.dataset.turn, true);
+      else if (b.id === "fMosReorder") mosReorder();
+      else if (b.id === "fMosResetPl") mosResetPlace();
+    });
+    el("fMosSel").addEventListener("keydown", (ev) => { if (ev.target.id === "fMosTagText" && ev.key === "Enter") el("fMosTagAdd").click(); });
+    el("fMosSel").addEventListener("change", (ev) => {
+      if (ev.target.id === "fMosTurn") { const v = parseFloat(ev.target.value); if (isFinite(v)) mosTurn(v, false); }
     });
     el("fovNew").addEventListener("input", newFovPreview);
     el("fovNew").addEventListener("change", (ev) => {

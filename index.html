@@ -482,6 +482,31 @@
   .mos-grid td{text-align:center !important;line-height:1.35;padding:4px 6px;cursor:pointer;border:1px solid var(--line);white-space:nowrap}
   .mos-grid th{text-align:center !important}
   .mos-grid td:hover{outline:2px solid var(--gold);outline-offset:-2px}
+  .mos-grid td.sel{outline:2.5px solid #0F172A;outline-offset:-3px;box-shadow:inset 0 0 0 4px rgba(255,255,255,.6)}
+  .mos-grid td.moved{font-style:italic}
+  .mos-grid td .mtags{display:flex;flex-wrap:wrap;gap:2px;justify-content:center;margin-top:2px}
+  .mos-grid td .mtags i{font-style:normal;font-family:var(--sans);font-size:9.5px;font-weight:600;color:#fff;border-radius:3px;padding:0 4px;line-height:14px}
+  .mos-grid{user-select:none}
+  .mos-sel{margin:4px 0 8px;display:flex;flex-direction:column;gap:6px;font-size:12.5px}
+  .mos-sel-row{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center}
+  .mos-sel-lab{font-size:11.5px;font-weight:600;color:var(--grey);min-width:46px}
+  .mos-st i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;background:var(--sf);border:1px solid var(--ss);vertical-align:-1px}
+  .mos-sel button:disabled{opacity:.45;cursor:default}
+  .mtag-list{display:inline-flex;flex-wrap:wrap;gap:4px}
+  .mtag-chip{display:inline-flex;align-items:stretch;border:1px solid var(--tc);border-radius:6px;overflow:hidden}
+  .mtag-chip button{font:inherit;font-size:12px;border:0;background:#fff;color:var(--ink);padding:2px 7px;cursor:pointer;display:inline-flex;align-items:center;gap:5px}
+  .mtag-chip button i{width:9px;height:9px;border-radius:2px;background:var(--tc)}
+  .mtag-chip button small{color:var(--grey-2);font-size:10.5px}
+  .mtag-chip.on button:first-child{background:var(--tc);color:#fff} .mtag-chip.on button small{color:#fff}
+  .mtag-chip .mtag-x{border-left:1px solid var(--line);color:var(--grey);padding:2px 6px}
+  .mtag-new{display:inline-flex;gap:4px;align-items:center}
+  .mtag-new input[type=text]{width:120px;font-size:12px;padding:3px 7px}
+  .mtag-new input[type=color]{width:28px;height:26px;padding:1px;border:1px solid var(--line);border-radius:6px;background:#fff}
+  #fMosMan.on{background:#0F172A;color:#fff;border-color:#0F172A}
+  .mos-man{display:inline-flex;gap:6px;align-items:flex-end}
+  .mos-man input{width:64px}
+  #fSvg use.msel{stroke:#fff;stroke-width:2.6}
+  #fSvg use.man{cursor:move}
   .mos-grid td.mos-priority{background:#fff59d} .mos-grid td.mos-observed{background:#a5f3fc}
   .mos-grid td.mos-done{background:#bbf7d0} .mos-grid td.mos-redo{background:#fecaca}
   .fov-set{margin-top:10px;display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center}
@@ -550,7 +575,7 @@
     <div class="sub">Where the mount can go — <em>anytime, anywhere</em>.</div>
   </div>
   <div class="hdr-right">
-    <div class="ver">v1.10.0</div>
+    <div class="ver">v1.11.0</div>
     <div class="sig">By <strong>Cleber Silva</strong> · UFC/MALTED · <a href="https://github.com/cleber-si/skybound" target="_blank" rel="noopener">source</a></div>
   </div>
 </header>
@@ -911,9 +936,10 @@
         <button class="btn-ghost btn-sm" id="fMosCenter" type="button" title="the mosaic back on the target">Center</button>
       </div>
       <p class="fld-intro" id="fMosIntro" hidden>Tiles of this instrument's science area cover an area around the target, with
-        the overlap you choose, turned with <b>Field PA</b>. Drag the mosaic on the sky to move it, click a tile (or a cell of the
-        table) to change its status, and copy the table into the observing log. The statuses are kept in this browser, per target
-        and instrument.</p>
+        the overlap you choose, turned with <b>Field PA</b>. Drag the mosaic on the sky to move it. Select tiles (click one, drag
+        across the table, Ctrl+click to add) to set their status, put your own labels on them or copy them; <b>Manual placement</b>
+        lets you drag and turn the selected tiles one by one. Copy the table into the observing log. All of it is kept in this
+        browser, per target and instrument.</p>
       <div class="dv-row" id="fDvRow">
         <span class="dv-lab">Comparison stars from ΔV =</span>
         <span class="dual" id="fDual">
@@ -1038,6 +1064,7 @@
           </div>
           <div>
             <div id="fMeta"></div>
+            <div class="mos-sel" id="fMosSel" hidden></div>
             <div class="tbl-wrap"><table class="comps" id="fTable"></table></div>
             <div class="tbl-wrap" id="fMiss"></div>
             <div class="fld-bar">
@@ -1080,7 +1107,7 @@
 
 <!-- each file is asked for with ?v=<version>, so a new version never mixes with files
      the browser kept from an older one: change it with the header's version -->
-<script src="js/sites.js?v=1.10.0"></script>
+<script src="js/sites.js?v=1.11.0"></script>
 <script>
 "use strict";
 /* Numbers use the dot: a decimal comma typed or pasted into a number field (or RA/Dec) becomes a dot.
@@ -2200,13 +2227,13 @@ miniShow();
 newHint();
 render();
 </script>
-<script src="js/lookup.js?v=1.10.0"></script>
-<script src="js/fov.js?v=1.10.0"></script>
-<script src="js/hips.js?v=1.10.0"></script>
-<script src="js/engine.js?v=1.10.0"></script>
-<script src="js/field.js?v=1.10.0"></script>
-<script src="js/worldmap.js?v=1.10.0"></script>
-<script src="js/site.js?v=1.10.0"></script>
-<script src="js/sky.js?v=1.10.0"></script>
+<script src="js/lookup.js?v=1.11.0"></script>
+<script src="js/fov.js?v=1.11.0"></script>
+<script src="js/hips.js?v=1.11.0"></script>
+<script src="js/engine.js?v=1.11.0"></script>
+<script src="js/field.js?v=1.11.0"></script>
+<script src="js/worldmap.js?v=1.11.0"></script>
+<script src="js/site.js?v=1.11.0"></script>
+<script src="js/sky.js?v=1.11.0"></script>
 </body>
 </html>
