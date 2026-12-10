@@ -1898,7 +1898,7 @@ const Field = (() => {
   function save() {
     try {
       localStorage.setItem(STORE, JSON.stringify({
-        scope: el("scope").value, tab: st.tab, mode: el("fMode").value, view: st.mode,
+        tab: st.tab, mode: el("fMode").value, view: st.mode,
         dv: dvValues(), maxComps: maxComps(), filtAll: el("fFiltAll").checked,
         filt: [...document.querySelectorAll(".fFilt")].filter((c) => !c.checked).map((c) => c.value) }));
     } catch (e) { /* storage unavailable: nothing to remember */ }
@@ -1907,11 +1907,7 @@ const Field = (() => {
     let v = null;
     try { v = JSON.parse(localStorage.getItem(STORE) || "null"); } catch (e) { v = null; }
     if (!v) return;
-    if (v.view === "mosaic") st.mode = "mosaic";       // first: choosing the telescope below redraws the page
-    if (v.scope && v.scope !== "custom" && [...el("scope").options].some((o) => o.value === v.scope)) {
-      el("scope").value = v.scope;
-      applyScope();
-    }
+    if (v.view === "mosaic") st.mode = "mosaic";
     if (v.mode) el("fMode").value = v.mode;
     if (Array.isArray(v.dv) && v.dv.length === 2) { el("fDvMin").value = v.dv[0]; el("fDvMax").value = v.dv[1]; }
     if (Number.isInteger(v.maxComps) && v.maxComps >= 0) el("fMaxComps").value = v.maxComps;

@@ -15,31 +15,49 @@
   // named bright stars (PyEphem's list): name, RA and Dec (J2000, degrees), V magnitude
   const STARS = [["Sirius",101.2872,-16.7161,-1.44],["Canopus",95.988,-52.6957,-0.62],["Arcturus",213.9153,19.1824,-0.05],["Rigil Kentaurus",219.9021,-60.834,-0.01],["Vega",279.2347,38.7837,0.03],["Capella",79.1723,45.998,0.08],["Rigel",78.6345,-8.2016,0.18],["Procyon",114.8255,5.225,0.4],["Achernar",24.4285,-57.2368,0.45],["Betelgeuse",88.7929,7.4071,0.45],["Agena",210.9559,-60.373,0.61],["Hadar",210.9559,-60.373,0.61],["Altair",297.6958,8.8683,0.76],["Acrux",186.6496,-63.0991,0.77],["Aldebaran",68.9802,16.5093,0.87],["Spica",201.2982,-11.1613,0.98],["Antares",247.3519,-26.432,1.06],["Pollux",116.329,28.0262,1.16],["Fomalhaut",344.4127,-29.6222,1.17],["Formalhaut",344.4127,-29.6222,1.17],["Deneb",310.358,45.2803,1.25],["Mimosa",191.9303,-59.6888,1.25],["Regulus",152.093,11.9672,1.36],["Adara",104.6565,-28.9721,1.5],["Adhara",104.6565,-28.9721,1.5],["Castor",113.6494,31.8883,1.58],["Gacrux",187.7915,-57.1132,1.59],["Shaula",263.4022,-37.1038,1.62],["Bellatrix",81.2828,6.3497,1.64],["Elnath",81.573,28.6074,1.65],["Miaplacidus",138.2999,-69.7172,1.67],["Alnilam",84.0534,-1.2019,1.69],["Alnair",332.0583,-46.961,1.73],["Alnitak",85.1897,-1.9426,1.74],["Alioth",193.5073,55.9598,1.76],["Kaus Australis",276.043,-34.3846,1.79],["Mirfak",51.0807,49.8612,1.79],["Dubhe",165.932,61.751,1.81],["Wezen",107.0979,-26.3932,1.83],["Alcaid",206.8852,49.3133,1.85],["Alkaid",206.8852,49.3133,1.85],["Avior",125.6285,-59.5095,1.86],["Menkalinan",89.8822,44.9474,1.9],["Atria",252.1662,-69.0277,1.91],["Alhena",99.4279,16.3993,1.93],["Peacock",306.4119,-56.7351,1.94],["Polaris",37.9545,89.2641,1.97],["Mirzam",95.6749,-17.9559,1.98],["Alphard",141.8968,-8.6586,1.99],["Algieba",154.9931,19.8415,2.01],["Hamal",31.7934,23.4624,2.01],["Diphda",10.8974,-17.9866,2.04],["Nunki",283.8164,-26.2967,2.05],["Menkent",211.6706,-36.37,2.06],["Alpheratz",2.0969,29.0904,2.07],["Kochab",222.6764,74.1555,2.07],["Mirach",17.433,35.6206,2.07],["Saiph",86.9391,-9.6696,2.07],["Sirrah",2.0969,29.0904,2.07],["Rasalhague",263.7336,12.56,2.08],["Algol",47.0422,40.9556,2.09],["Almach",30.9748,42.3297,2.1],["Denebola",177.2649,14.5721,2.14],["Naos",120.896,-40.0031,2.21],["Alphecca",233.672,26.7147,2.22],["Mizar",200.9814,54.9254,2.23],["Sadr",305.5571,40.2567,2.23],["Suhail",136.999,-43.4326,2.23],["Eltanin",269.1515,51.4889,2.24],["Etamin",269.1515,51.4889,2.24],["Schedar",10.1268,56.5373,2.24],["Mintaka",83.0017,-0.2991,2.25],["Caph",2.2945,59.1498,2.28],["Merak",165.4603,56.3824,2.34],["Izar",221.2467,27.0742,2.35],["Enif",326.0465,9.875,2.38],["Ankaa",6.571,-42.306,2.4],["Phecda",178.4577,53.6948,2.41],["Sabik",257.5945,-15.7249,2.43],["Scheat",345.9436,28.0828,2.44],["Alderamin",319.6449,62.5856,2.45],["Markab",346.1902,15.2053,2.49],["Menkar",45.5699,4.0897,2.54],["Arneb",83.1826,-17.8223,2.58],["Gienah",183.9515,-17.5419,2.58],["Gienah Corvi",183.9515,-17.5419,2.58],["Unukalhai",236.067,6.4256,2.63],["Tarazed",296.5649,10.6133,2.72],["Zubenelgenubi",222.7196,-16.0418,2.75],["Cebalrai",265.8681,4.5673,2.76],["Rasalgethi",258.6619,14.3903,2.78],["Nihal",82.0613,-20.7594,2.81],["Algenib",3.309,15.1836,2.83],["Alcyone",56.8712,24.1051,2.85],["Vindemiatrix",195.5442,10.9592,2.85],["Acamar",44.5653,-40.3047,2.88],["Sadalmelik",331.446,-0.3199,2.95],["Zaurak",59.5074,-13.5085,2.97],["Minkar",182.5312,-22.6198,3.02],["Albereo",292.6803,27.9597,3.05],["Albireo",292.6803,27.9597,3.05],["Alfirk",322.165,70.5607,3.23],["Sulafat",284.7359,32.6896,3.25],["Megrez",183.8565,57.0326,3.32],["Sheliak",282.52,33.3627,3.52],["Atlas",57.2906,24.0534,3.62],["Thuban",211.0973,64.3759,3.67],["Alshain",298.8283,6.4068,3.71],["Electra",56.2189,24.1133,3.72],["Maia",56.4567,24.3677,3.87],["Arkab Prior",290.6596,-44.459,3.96],["Rukbat",290.9716,-40.6159,3.96],["Alcor",201.3064,54.988,3.99],["Merope",56.5816,23.9484,4.14],["Arkab Posterior",290.8047,-44.7998,4.27],["Taygeta",56.3021,24.4673,4.3]];
   const VIS_STORE = "skybound.vis.v1", SYNC_STORE = "skybound.skysync.v1", CAM_STORE = "skybound.cam.v1";
-  const CAM_DEF = { url: "", on: false, cx: 0.5, cy: 0.5, r: 0.375, rot: 0, flip: false, op: 0.85, stars: true };
+  const CAM_DEF = { url: "", on: false, cx: 0.5, cy: 0.5, r: 0.375, rot: 0, flip: false, op: 0.85, stars: true, lens: "equidistant", w: 0, h: 0 };
+  // cameras whose alignment was measured here: the centre and radius of the horizon circle drawn on the
+  // image (fitted to its pixels, 1.2 px rms), North up as the image is annotated, East to the right (mirrored)
+  const PRESETS = {
+    "gemini-s": { name: "Gemini South · Cerro Pachón", page: "https://www2.gemini.edu/observing/telescopes-and-sites/sites/cloud-cameras/gemini-south-all-sky-camera",
+      url: "https://s3.us-west-2.amazonaws.com/gemini.edu/sciops/telescopes-and-sites/weather/cerro-pachon/cloud-cam/img.png",
+      cx: 867.9 / 1800, cy: 839.0 / 1760, r: 814.4 / 1800, rot: 0, flip: true, lens: "equidistant", w: 1800, h: 1760 },
+  };
+  // the lens: how far from the centre (0 to 1 at the horizon) a point at zenith angle z (degrees) is drawn,
+  // and back. The view is drawn this way while a camera image is under it.
+  const PROJ = {
+    equidistant: { f: (z) => z / 90, inv: (u) => 90 * u },
+    equisolid: { f: (z) => Math.sin(z * D2R / 2) / Math.SQRT1_2, inv: (u) => 2 * Math.asin(Math.min(1, u * Math.SQRT1_2)) / D2R },
+    stereographic: { f: (z) => Math.tan(z * D2R / 2), inv: (u) => 2 * Math.atan(u) / D2R },
+  };
   const st = { on: false, S: null, t: null, night: null, play: null, lastSync: 0, tracks: null, trackKey: "",
-               dots: [], geom: null, cam: null, camKey: null, img: null, imgOk: false, imgAt: 0, refresh: null };
+               dots: [], geom: null, cam: null, camKey: null, img: null, imgOk: false, imgAt: 0, refresh: null,
+               zoom: 1, pan: [0, 0], drag: null, dragged: false };
   const NV = () => document.documentElement.classList.contains("night");
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
   /* ---- the camera of this telescope, kept in this browser ------------------ */
   function siteKey() {
     const sel = $("scope");
+    if (sel && sel.value === "") return "";                // no observatory yet: no camera
     if (sel && sel.value !== "custom" && sel.selectedOptions[0]) return sel.selectedOptions[0].textContent;
     return "custom " + (+$("lat").value).toFixed(3) + "," + (+$("lon").value).toFixed(3);
   }
   function camAll() { try { return JSON.parse(localStorage.getItem(CAM_STORE) || "{}") || {}; } catch (e) { return {}; } }
   function camLoad() { return Object.assign({}, CAM_DEF, camAll()[siteKey()] || {}); }
   function camSave() {
+    if (!siteKey()) return;
     const all = camAll(); all[siteKey()] = st.cam;
     try { localStorage.setItem(CAM_STORE, JSON.stringify(all)); } catch (e) { /* this visit only */ }
   }
 
   /* ---- called by the page after each redraw --------------------------------- */
   function update(S) {
-    if (S) st.S = S;
+    if (S !== undefined) st.S = S;           // null: no observatory chosen yet
     const k = siteKey();
     if (k !== st.camKey) { st.camKey = k; st.cam = camLoad(); camUI(); if (st.cam.on && st.cam.url) camFetch(); else camDrop(); }
-    if (!st.on || !st.S) return;
+    if (!st.on) return;
+    if (!st.S) { blank(); return; }
     const cw = st.S.cw;
     if ($("skySync").checked || st.t == null || st.night !== cw.base || st.t < cw.base || st.t > cw.end) st.t = st.S.refMs;
     st.night = cw.base;
@@ -86,42 +104,58 @@
   }
 
   /* ---- drawing ------------------------------------------------------------- */
+  function blank() {                       // no observatory yet: an empty sky, and what to do
+    stop();
+    const cv = $("skyCv"), W = Math.max(240, Math.min($("skyWrap").clientWidth, 640)), dpr = window.devicePixelRatio || 1;
+    cv.style.width = W + "px"; cv.style.height = W + "px"; cv.width = W * dpr; cv.height = W * dpr;
+    const g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, W);
+    const c = W / 2, R = c - (W < 420 ? 22 : 28);
+    g.beginPath(); g.arc(c, c, R, 0, 2 * Math.PI); g.fillStyle = NV() ? "#1a1f2b" : "#eef2f8"; g.fill();
+    g.strokeStyle = NV() ? "#5a6478" : "#8896a6"; g.lineWidth = 1.5; g.stroke();
+    g.font = "13px " + FF; g.fillStyle = NV() ? "#c3ccd8" : "#5b6b7d"; g.textAlign = "center"; g.textBaseline = "middle";
+    g.fillText("Choose an observatory to see its sky", c, c);
+    st.geom = null; st.dots = []; $("skyTime").textContent = ""; $("skyNote").textContent = "";
+  }
   function draw() {
     const S = st.S; if (!S) return;
     const cv = $("skyCv"), W = Math.max(240, Math.min($("skyWrap").clientWidth, 640)), dpr = window.devicePixelRatio || 1;
     cv.style.width = W + "px"; cv.style.height = W + "px"; cv.width = W * dpr; cv.height = W * dpr;
     const g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, W);
-    const c = W / 2, R = c - (W < 420 ? 22 : 28), night = NV();
-    const P = (alt, az) => { const r = R * (90 - alt) / 90; return [c - r * Math.sin(az * D2R), c - r * Math.cos(az * D2R)]; };
-    st.geom = { c, R, W };
+    const c = W / 2, R0 = c - (W < 420 ? 22 : 28), night = NV();
+    // zoomed: the sky R0 × zoom across, its zenith moved by the pan (canvas pixels)
+    const R = R0 * st.zoom; clampPan(R);
+    const ox = c + st.pan[0], oy = c + st.pan[1];
+    const cam = st.cam && st.cam.on && st.imgOk && st.img, pj = cam ? (PROJ[st.cam.lens] || PROJ.equidistant) : PROJ.equidistant;
+    const rz = (alt) => R * pj.f(90 - alt);
+    const P = (alt, az) => { const r = rz(alt); return [ox - r * Math.sin(az * D2R), oy - r * Math.cos(az * D2R)]; };
+    st.geom = { c, R, W, ox, oy, pj };
     const date = new Date(st.t), lat = S.lat, lon = S.lon;
     const sun = sunEqu(date), sAlt = altOfRaw(sun.ra_h, sun.dec, date, lat, lon), sAz = azOfRaw(sun.ra_h, sun.dec, date, lat, lon);
     let sh = Math.max(0, Math.min(1, -sAlt / 18)); sh = sh * sh * (3 - 2 * sh);
     const DAY = night ? [70, 74, 82] : [196, 214, 238], NIGHT = [10, 17, 40], sky = mix(DAY, NIGHT, sh), dark = sh > 0.45 || night;
     const LBL = night ? "#c3ccd8" : "#3d4b5c", GRID = dark ? "rgba(205,215,235,.28)" : "rgba(30,45,70,.25)";
-    const circle = (r) => { g.beginPath(); g.arc(c, c, r, 0, 2 * Math.PI); };
+    const circle = (r) => { g.beginPath(); g.arc(ox, oy, r, 0, 2 * Math.PI); };
     // the sky, and the camera's image on it
     circle(R); g.fillStyle = rgb(sky); g.fill();
-    const cam = st.cam && st.cam.on && st.imgOk && st.img;
     if (cam) {
       const C = st.cam, w = st.img.naturalWidth, h = st.img.naturalHeight, k = R / (C.r * w);
       g.save(); circle(R); g.clip(); g.globalAlpha = C.op;
-      g.translate(c, c); g.rotate(C.rot * D2R); g.scale(C.flip ? -k : k, k);
+      g.translate(ox, oy); g.rotate(C.rot * D2R); g.scale(C.flip ? -k : k, k);
       g.drawImage(st.img, -C.cx * w, -C.cy * h);
       g.restore();
     }
-    limits(g, c, R);
+    limits(g, ox, oy, R, pj);
     // grid: horizon, 30° and 60°, the cardinal directions
     g.lineWidth = 1; g.strokeStyle = GRID; g.setLineDash([3, 4]);
-    for (const a of [30, 60]) { circle(R * (90 - a) / 90); g.stroke(); }
-    for (let az = 0; az < 360; az += 45) { const [x, y] = P(0, az); g.beginPath(); g.moveTo(c, c); g.lineTo(x, y); g.stroke(); }
+    for (const a of [30, 60]) { circle(rz(a)); g.stroke(); }
+    for (let az = 0; az < 360; az += 45) { const [x, y] = P(0, az); g.beginPath(); g.moveTo(ox, oy); g.lineTo(x, y); g.stroke(); }
     g.setLineDash([]);
     g.strokeStyle = night ? "#5a6478" : "#8896a6"; g.lineWidth = 1.5; circle(R); g.stroke();
     g.font = "600 12px " + FF; g.fillStyle = LBL; g.textAlign = "center"; g.textBaseline = "middle";
     for (const [lab, az] of [["N", 0], ["E", 90], ["S", 180], ["W", 270]]) {
-      const r = R + (W < 420 ? 11 : 14), [x, y] = [c - r * Math.sin(az * D2R), c - r * Math.cos(az * D2R)]; g.fillText(lab, x, y); }
+      const r = R + (W < 420 ? 11 : 14), [x, y] = [ox - r * Math.sin(az * D2R), oy - r * Math.cos(az * D2R)]; g.fillText(lab, x, y); }
     g.font = "10px " + FF; g.fillStyle = dark ? "rgba(205,215,235,.65)" : "rgba(30,45,70,.6)";
-    for (const a of [30, 60]) g.fillText(a + "°", c + 12, c - R * (90 - a) / 90 + 7);
+    for (const a of [30, 60]) g.fillText(a + "°", ox + 12, oy - rz(a) + 7);
     // bright stars, to line a camera image up
     if (cam && st.cam.stars) {
       g.textAlign = "left";
@@ -155,7 +189,7 @@
       const [x, y] = P(p.alt, p.az), on = i === act, rr = on ? 6.5 : 4.5;
       g.beginPath(); g.arc(x, y, rr, 0, 2 * Math.PI); g.fillStyle = tr.col; g.fill();
       g.lineWidth = on ? 2 : 1.2; g.strokeStyle = dark ? "rgba(255,255,255,.9)" : "rgba(15,23,42,.8)"; g.stroke();
-      g.textAlign = x > c + R * 0.55 ? "right" : "left";
+      g.textAlign = x > Math.min(ox + R * 0.55, W - 90) ? "right" : "left";
       const lx = x + (g.textAlign === "right" ? -(rr + 4) : rr + 4);
       g.lineWidth = 3; g.lineJoin = "round"; g.strokeStyle = dark ? "rgba(10,17,40,.85)" : "rgba(255,255,255,.85)"; g.strokeText(tr.name, lx, y);
       g.fillStyle = dark ? "#eef2f8" : "#15202e"; g.fillText(tr.name, lx, y);
@@ -177,12 +211,13 @@
     }
     // the zenith
     g.strokeStyle = dark ? "rgba(205,215,235,.6)" : "rgba(30,45,70,.5)"; g.lineWidth = 1;
-    g.beginPath(); g.moveTo(c - 5, c); g.lineTo(c + 5, c); g.moveTo(c, c - 5); g.lineTo(c, c + 5); g.stroke();
+    g.beginPath(); g.moveTo(ox - 5, oy); g.lineTo(ox + 5, oy); g.moveTo(ox, oy - 5); g.lineTo(ox, oy + 5); g.stroke();
     note(sAlt);
+    zoomUI();
   }
   // the pointing limits on the sky: security zone (amber) and beyond the limit (red); grey where
   // the table has no measured limit. One filled band per kind, so no seams between azimuths.
-  function limits(g, c, R) {
+  function limits(g, ox, oy, R, pj) {
     const tbl = hasTable(), alt = altOn();
     if (!tbl && !alt) return;
     const N = 720, sec = [], past = [], none = [];
@@ -199,14 +234,14 @@
     }
     const band = (arr, fill) => {
       g.beginPath();
-      arr.forEach(([, zo], k) => { const az = k * 360 / N * D2R, r = R * zo / 90, x = c - r * Math.sin(az), y = c - r * Math.cos(az); k ? g.lineTo(x, y) : g.moveTo(x, y); });
-      for (let k = N; k >= 0; k--) { const az = k * 360 / N * D2R, r = R * arr[k][0] / 90; g.lineTo(c - r * Math.sin(az), c - r * Math.cos(az)); }
+      arr.forEach(([, zo], k) => { const az = k * 360 / N * D2R, r = R * pj.f(zo), x = ox - r * Math.sin(az), y = oy - r * Math.cos(az); k ? g.lineTo(x, y) : g.moveTo(x, y); });
+      for (let k = N; k >= 0; k--) { const az = k * 360 / N * D2R, r = R * pj.f(arr[k][0]); g.lineTo(ox - r * Math.sin(az), oy - r * Math.cos(az)); }
       g.closePath(); g.fillStyle = fill; g.fill();
     };
     band(none, "rgba(136,150,166,.28)");
     band(sec, "rgba(226,161,35,.30)");
     band(past, "rgba(192,57,43,.28)");
-    if (!tbl && ALTLIM.hi < 90) { g.beginPath(); g.arc(c, c, R * (90 - ALTLIM.hi) / 90, 0, 2 * Math.PI); g.fillStyle = "rgba(192,57,43,.28)"; g.fill(); }
+    if (!tbl && ALTLIM.hi < 90) { g.beginPath(); g.arc(ox, oy, R * pj.f(90 - ALTLIM.hi), 0, 2 * Math.PI); g.fillStyle = "rgba(192,57,43,.28)"; g.fill(); }
   }
   // every target's altitude and azimuth through the night, every 10 minutes (kept until something changes)
   function tracksFor(S) {
@@ -246,24 +281,73 @@
   }
   function onMove(ev) {
     if (!st.geom) return;
-    const { x, y, best } = hit(ev), { c, R } = st.geom, tip = $("skyTip"), rr = Math.hypot(x - c, y - c);
+    const { x, y, best } = hit(ev), { ox, oy, R, pj } = st.geom, tip = $("skyTip"), rr = Math.hypot(x - ox, y - oy);
     let html = "";
     if (best) {
       const am = 1 / Math.sin(best.alt * D2R);
       html = `<b>${esc(best.name)}</b><br>altitude ${best.alt.toFixed(1)}° · azimuth ${azConv(best.az).toFixed(1)}°<br>airmass ${am.toFixed(2)} · ${hmL(st.t)}`;
     } else if (rr <= R) {
-      const alt = 90 - rr / R * 90, az = ((Math.atan2(-(x - c), -(y - c)) / D2R) + 360) % 360;
+      const alt = 90 - pj.inv(rr / R), az = ((Math.atan2(-(x - ox), -(y - oy)) / D2R) + 360) % 360;
       const lv = classify(90 - alt, alt, lookup(azConv(az)));
       html = `altitude ${alt.toFixed(1)}° · azimuth ${azConv(az).toFixed(1)}°<br>${esc(lv.label.toLowerCase())}${lv.reason ? " · " + esc(lv.reason) : ""}`;
     }
-    $("skyCv").style.cursor = best ? "pointer" : "crosshair";
+    $("skyCv").style.cursor = camMouse() ? "move" : best ? "pointer" : st.zoom > 1 ? "grab" : "crosshair";
     if (!html) { tip.style.display = "none"; return; }
     tip.innerHTML = html; tip.style.display = "block";
     const box = $("skyCv").getBoundingClientRect(), wrap = $("skyCv").parentElement.getBoundingClientRect();
     const left = box.left - wrap.left + x + 14, top = box.top - wrap.top + y + 14;
     tip.style.left = Math.min(left, wrap.width - tip.offsetWidth - 4) + "px"; tip.style.top = top + "px";
   }
-  function onClick(ev) { const { best } = hit(ev); if (best && typeof tgtUse === "function") tgtUse(best.i); }
+  function onClick(ev) {
+    if (st.dragged) { st.dragged = false; return; }          // the end of a drag, not a click
+    if (camMouse()) return;
+    const { best } = hit(ev); if (best && typeof tgtUse === "function") tgtUse(best.i);
+  }
+
+  /* ---- zoom and pan; lining the camera image up with the mouse --------------------- */
+  const camMouse = () => !!(st.cam && st.cam.on && st.imgOk && $("camMouse").checked);
+  function clampPan(R) { const m = Math.max(0, R - 20); st.pan = st.pan.map((v) => Math.max(-m, Math.min(m, v))); if (st.zoom === 1) st.pan = [0, 0]; }
+  function zoomTo(z) {
+    z = Math.max(1, Math.min(8, z));
+    st.pan = st.pan.map((v) => v * z / st.zoom); st.zoom = z;
+    draw();
+  }
+  function zoomUI() {
+    $("skyZ1").textContent = st.zoom === 1 ? "1×" : st.zoom.toFixed(st.zoom % 1 ? 1 : 0) + "×";
+    $("skyZ1").disabled = st.zoom === 1; $("skyZout").disabled = st.zoom === 1; $("skyZin").disabled = st.zoom >= 8;
+    $("skyCv").style.touchAction = camMouse() || st.zoom > 1 ? "none" : "";
+  }
+  function onDown(ev) {
+    if (ev.button > 0 || !st.geom) return;
+    const mode = camMouse() ? "cam" : st.zoom > 1 ? "pan" : null;
+    if (!mode) return;
+    st.drag = { mode, x: ev.clientX, y: ev.clientY, moved: false, pan: st.pan.slice(), cx: st.cam.cx, cy: st.cam.cy };
+    $("skyCv").setPointerCapture(ev.pointerId);
+  }
+  function onDrag(ev) {
+    const d = st.drag, dx = ev.clientX - d.x, dy = ev.clientY - d.y;
+    if (!d.moved && Math.hypot(dx, dy) < 3) return;
+    d.moved = true; $("skyTip").style.display = "none";
+    if (d.mode === "pan") { st.pan = [d.pan[0] + dx, d.pan[1] + dy]; draw(); return; }
+    // the image follows the pointer: the move, taken back through the image's turn, mirror and scale
+    const C = st.cam, w = st.img.naturalWidth, h = st.img.naturalHeight, k = st.geom.R / (C.r * w), a = C.rot * D2R;
+    let ux = dx * Math.cos(a) + dy * Math.sin(a), uy = -dx * Math.sin(a) + dy * Math.cos(a);
+    ux /= C.flip ? -k : k; uy /= k;
+    C.cx = d.cx - ux / w; C.cy = d.cy - uy / h;
+    camFields(); draw();
+  }
+  function onUp() {
+    const d = st.drag; st.drag = null; if (!d) return;
+    if (d.moved) { st.dragged = true; if (d.mode === "cam") camSave(); }
+  }
+  function onWheel(ev) {
+    if (!camMouse()) return;                                  // the page scrolls as usual
+    ev.preventDefault();
+    const C = st.cam, s = Math.sign(ev.deltaY || ev.deltaX);
+    if (ev.shiftKey) C.rot = ((C.rot - s * 0.2 + 540) % 360) - 180;
+    else C.r = Math.max(0.05, Math.min(2, C.r * Math.exp(s * 0.006)));   // scrolling up: a bigger image
+    camFields(); draw(); clearTimeout(st.wheelSave); st.wheelSave = setTimeout(camSave, 400);
+  }
 
   /* ---- the all-sky camera's image ------------------------------------------- */
   function camMsg(cls, text) { const m = $("camMsg"); m.className = "cam-msg" + (cls ? " " + cls : ""); m.textContent = text; }
@@ -271,13 +355,19 @@
     const C = st.cam;
     $("camUrl").value = C.url || "";
     $("camShow").hidden = !!C.on; $("camHide").hidden = !C.on; $("camAlign").hidden = !C.on;
-    $("camCx").value = C.cx; $("camCy").value = C.cy; $("camR").value = C.r; $("camRot").value = C.rot; $("camOp").value = C.op;
+    $("camOp").value = C.op; $("camLens").value = PROJ[C.lens] ? C.lens : "equidistant";
     $("camFlip").checked = !!C.flip; $("camStars").checked = C.stars !== false;
-    camVals();
+    const p = Object.keys(PRESETS).find((k) => PRESETS[k].url === C.url); $("camPreset").value = p || "";
+    camFields();
   }
-  function camVals() {
-    const C = st.cam;
-    $("camVals").textContent = `centre ${(+C.cx).toFixed(3)}, ${(+C.cy).toFixed(3)} · horizon ${(+C.r).toFixed(3)} of the width · rotation ${(+C.rot).toFixed(1)}° · ${C.flip ? "mirrored" : "not mirrored"}`;
+  // the centre and the horizon radius in the image's pixels (its size is known once it has loaded once)
+  function camFields() {
+    const C = st.cam, w = C.w || 0, h = C.h || 0, set = (id, v) => { if (document.activeElement !== $(id)) $(id).value = v; };
+    for (const id of ["camCx", "camCy", "camR"]) $(id).disabled = !w;
+    set("camCx", w ? (C.cx * w).toFixed(1) : ""); set("camCy", h ? (C.cy * h).toFixed(1) : ""); set("camR", w ? (C.r * w).toFixed(1) : "");
+    set("camRot", (+C.rot).toFixed(1));
+    $("camVals").textContent = (w ? `image ${w}×${h} px · centre (${(C.cx * w).toFixed(1)}, ${(C.cy * h).toFixed(1)}) · horizon radius ${(C.r * w).toFixed(1)} px`
+      : "the numbers appear once the image has loaded") + ` · rotation ${(+C.rot).toFixed(1)}° · ${C.flip ? "mirrored" : "not mirrored"} · ${C.lens || "equidistant"} lens`;
   }
   function camDrop() { st.img = null; st.imgOk = false; clearInterval(st.refresh); st.refresh = null; }
   function camFetch() {
@@ -289,6 +379,7 @@
     img.onload = () => {
       if (st.cam.url !== url) return;
       st.img = img; st.imgOk = true; st.imgAt = Date.now();
+      if (st.cam.w !== img.naturalWidth || st.cam.h !== img.naturalHeight) { st.cam.w = img.naturalWidth; st.cam.h = img.naturalHeight; camSave(); camFields(); }
       camMsg("", `Camera image ${img.naturalWidth}×${img.naturalHeight}, loaded ${hmL(st.imgAt)}, kept up to date every 2 minutes.`);
       if (st.on) draw();
     };
@@ -331,19 +422,45 @@
     $("skyCv").addEventListener("mousemove", onMove);
     $("skyCv").addEventListener("mouseleave", () => { $("skyTip").style.display = "none"; });
     $("skyCv").addEventListener("click", onClick);
+    $("skyCv").addEventListener("pointerdown", onDown);
+    $("skyCv").addEventListener("pointermove", (e) => { if (st.drag) onDrag(e); });
+    $("skyCv").addEventListener("pointerup", onUp);
+    $("skyCv").addEventListener("pointercancel", onUp);
+    $("skyCv").addEventListener("wheel", onWheel, { passive: false });
+    $("skyZin").addEventListener("click", () => zoomTo(st.zoom * 2));
+    $("skyZout").addEventListener("click", () => zoomTo(st.zoom / 2));
+    $("skyZ1").addEventListener("click", () => { st.pan = [0, 0]; zoomTo(1); });
+    $("camMouse").addEventListener("change", () => { if (st.on) draw(); });
+    $("camPreset").innerHTML = '<option value="">known cameras…</option>'
+      + Object.keys(PRESETS).map((k) => `<option value="${k}">${esc(PRESETS[k].name)}</option>`).join("");
+    $("camPreset").addEventListener("change", () => {
+      const P = PRESETS[$("camPreset").value]; if (!P) return;
+      Object.assign(st.cam, { url: P.url, on: true, cx: P.cx, cy: P.cy, r: P.r, rot: P.rot, flip: P.flip, lens: P.lens, w: P.w, h: P.h });
+      camSave(); camUI(); camMsg("", "loading the camera image…"); camFetch();
+    });
     $("camShow").addEventListener("click", () => {
-      st.cam.url = $("camUrl").value.trim(); st.cam.on = !!st.cam.url; camSave(); camUI();
+      const u = $("camUrl").value.trim(); if (u !== st.cam.url) { st.cam.w = 0; st.cam.h = 0; }
+      st.cam.url = u; st.cam.on = !!st.cam.url; camSave(); camUI();
       if (st.cam.on) { camMsg("", "loading the camera image…"); camFetch(); }
     });
     $("camUrl").addEventListener("keydown", (e) => { if (e.key === "Enter") $("camShow").click(); });
     $("camHide").addEventListener("click", () => { st.cam.on = false; camSave(); camDrop(); camUI(); camMsg("", "Camera image hidden. Show puts it back with the same alignment."); draw(); });
-    const num = { camCx: "cx", camCy: "cy", camR: "r", camRot: "rot", camOp: "op" };
-    for (const id in num) $(id).addEventListener("input", () => { st.cam[num[id]] = +$(id).value; camVals(); draw(); });
-    for (const id in num) $(id).addEventListener("change", camSave);
-    $("camFlip").addEventListener("change", () => { st.cam.flip = $("camFlip").checked; camSave(); camVals(); draw(); });
+    // typed in the image's pixels, kept as fractions of its size
+    const px = { camCx: ["cx", "w"], camCy: ["cy", "h"], camR: ["r", "w"] };
+    for (const id in px) $(id).addEventListener("input", () => {
+      const v = parseFloat($(id).value), n = st.cam[px[id][1]];
+      if (isFinite(v) && n) { st.cam[px[id][0]] = v / n; camFields(); draw(); } });
+    $("camRot").addEventListener("input", () => { const v = parseFloat($("camRot").value); if (isFinite(v)) { st.cam.rot = v; camFields(); draw(); } });
+    $("camOp").addEventListener("input", () => { st.cam.op = +$("camOp").value; draw(); });
+    for (const id of ["camCx", "camCy", "camR", "camRot", "camOp"]) $(id).addEventListener("change", () => { camSave(); camFields(); });
+    $("camLens").addEventListener("change", () => { st.cam.lens = $("camLens").value; camSave(); camFields(); draw(); });
+    $("camFlip").addEventListener("change", () => { st.cam.flip = $("camFlip").checked; camSave(); camFields(); draw(); });
     $("camStars").addEventListener("change", () => { st.cam.stars = $("camStars").checked; camSave(); draw(); });
     $("camReset").addEventListener("click", () => {
-      Object.assign(st.cam, { cx: CAM_DEF.cx, cy: CAM_DEF.cy, r: CAM_DEF.r, rot: 0, flip: false, op: CAM_DEF.op }); camSave(); camUI(); draw(); });
+      const P = Object.values(PRESETS).find((q) => q.url === st.cam.url);      // a known camera: back to its measured alignment
+      Object.assign(st.cam, P ? { cx: P.cx, cy: P.cy, r: P.r, rot: P.rot, flip: P.flip, lens: P.lens }
+        : { cx: CAM_DEF.cx, cy: CAM_DEF.cy, r: CAM_DEF.r, rot: 0, flip: false, lens: "equidistant" });
+      st.cam.op = CAM_DEF.op; camSave(); camUI(); draw(); });
     try { $("skySync").checked = localStorage.getItem(SYNC_STORE) === "1"; } catch (e) { /* none kept */ }
     let v = "plot"; try { v = localStorage.getItem(VIS_STORE) || "plot"; } catch (e) { /* none kept */ }
     if (v === "sky") setVis("sky");

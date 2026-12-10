@@ -77,6 +77,12 @@
   .side-top{position:sticky;top:0;z-index:5;background:var(--paper);padding-bottom:12px;margin-bottom:-12px}
   /* the New target form: opened with +, kept open with the pin */
   .tl-new{font-weight:700;min-width:30px}
+  /* what to do first, on a page with nothing chosen yet: the observatory, then a target */
+  @keyframes needPulse{0%,100%{box-shadow:0 0 0 0 rgba(226,161,35,0)}50%{box-shadow:0 0 0 4px rgba(226,161,35,.5)}}
+  .need{border-color:var(--gold)!important;animation:needPulse 1.8s ease-in-out infinite}
+  @media (prefers-reduced-motion:reduce){.need{animation:none;box-shadow:0 0 0 3px rgba(226,161,35,.5)}}
+  .tl-empty{font-size:12.5px;color:var(--grey);line-height:1.5;margin:2px 0 4px}
+  .tl-empty:empty{display:none}
   .tl-new[aria-expanded="true"]{background:#e9f1fb;border-color:#b9cde6}
   .new-tgt{background:#f6f8fb;border:1px solid var(--line);border-radius:9px;padding:8px 10px 9px;margin-bottom:8px}
   .nt-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
@@ -162,6 +168,9 @@
   #mapSvg{display:block;width:100%;aspect-ratio:2/1;cursor:grab;touch-action:none;user-select:none}
   #mapSvg.dragging{cursor:grabbing}
   #mapSvg .land{fill:#f6f3ea;stroke:#b9b29d;vector-effect:non-scaling-stroke;stroke-width:.7}
+  #mapSvg .bord0{fill:none;stroke:#a39a82;vector-effect:non-scaling-stroke;stroke-width:.8;stroke-linejoin:round}
+  #mapSvg .bord1{fill:none;stroke:#cdc5ae;vector-effect:non-scaling-stroke;stroke-width:.6;stroke-linejoin:round;display:none}
+  #mapSvg.near .bord1{display:inline}
   #mapSvg .grat{stroke:#b9cbe0;vector-effect:non-scaling-stroke;stroke-width:.6;fill:none}
   #mapSvg .obs{fill:#2f6fb0;stroke:#fff;vector-effect:non-scaling-stroke;stroke-width:1;cursor:pointer}
   #mapSvg .obs.ours{fill:#1f2d47}
@@ -177,12 +186,26 @@
   .wx{margin:10px 0 0;border-top:1px solid var(--line);padding-top:10px}
   .wx summary{cursor:pointer;font-size:12.5px;font-weight:600;color:var(--ink)}
   .wx-body{margin-top:8px;font-size:12.5px;color:var(--grey)}
-  .wx-scroll{overflow-x:auto;border:1px solid var(--line);border-radius:9px}
-  .wx-tab{border-collapse:collapse;font-size:12px;font-family:var(--mono);white-space:nowrap}
-  .wx-tab th,.wx-tab td{padding:4px 7px;text-align:center;border-right:1px solid #eef1f6}
-  .wx-tab th{position:sticky;left:0;background:#fff;text-align:left;font-family:var(--sans);font-weight:600;color:var(--grey);z-index:1}
-  .wx-tab thead td{color:var(--grey);font-weight:600}
-  .wx-tab td.now{outline:2px solid var(--gold);outline-offset:-2px}
+  /* the hours as coloured strips (as in a Clear Sky Chart): dark blue is good for observing, white or red is not */
+  .wx-strip{position:relative;--labw:84px;user-select:none}
+  .wx-axis{position:relative;height:15px;margin-left:var(--labw);font-family:var(--mono);font-size:10.5px;color:var(--grey-2)}
+  .wx-axis span{position:absolute;top:0;transform:translateX(-50%);white-space:nowrap}
+  .wx-row{display:flex;align-items:stretch;height:19px;margin-top:2px}
+  .wx-lab{flex:0 0 var(--labw);font-size:11.5px;font-weight:600;color:var(--grey);line-height:19px;white-space:nowrap;overflow:hidden}
+  .wx-lab.sub{font-weight:500;padding-left:8px;color:var(--grey-2)}
+  .wx-bar{position:relative;flex:1;border-radius:4px;overflow:hidden;background:#eef2f7}
+  .wx-bar i{position:absolute;top:0;bottom:0;font-style:normal;font-family:var(--mono);font-size:10px;line-height:19px;text-align:center;overflow:hidden;
+            box-shadow:inset -1px 0 rgba(255,255,255,.28);color:#0f172a}
+  .wx-bar i.lt{color:#fff}
+  .wx-now{position:absolute;top:13px;bottom:-2px;width:2px;margin-left:-1px;background:var(--gold);pointer-events:none;border-radius:1px}
+  .wx-col{position:absolute;top:15px;bottom:0;pointer-events:none;outline:1.5px solid #0F172A;border-radius:3px;display:none}
+  .wx-tip{position:absolute;display:none;pointer-events:none;background:#0F172A;color:#fff;font-size:12px;line-height:1.5;padding:6px 9px;border-radius:7px;white-space:nowrap;z-index:5}
+  .wx-key{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:8px;font-size:11px;color:var(--grey)}
+  .wx-key span{display:inline-flex;align-items:center;gap:5px}
+  .wx-key b{display:inline-block;width:46px;height:9px;border-radius:2px}
+  .wx-side{display:flex;align-items:flex-start;gap:7px;margin-top:8px;font-size:11.5px;line-height:1.45;color:var(--grey)}
+  .wx-side b{color:var(--ink);font-weight:600}
+  .wx-chip{flex:0 0 12px;height:12px;border-radius:3px;margin-top:2px;box-shadow:inset 0 0 0 1px rgba(15,23,42,.18)}
   .wx-note{margin-top:6px;font-size:11.5px;color:var(--grey-2);line-height:1.5}
   /* an imported mosaic: its tiles where the file put them */
   #fMosRow:not(.imp) .imp-only,#fMosRow.imp .grid-only{display:none}
@@ -216,6 +239,10 @@
   .cam-align{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:6px 18px;margin-top:10px}
   .cam-help{grid-column:1/-1;font-size:12px;color:var(--grey)}
   .cam-chk{flex-direction:row;align-items:center;gap:6px}
+  .cam-wide{grid-column:1/-1}
+  .cam-row select{flex:0 1 190px;min-width:0;font-size:13px}
+  .sky-zoom{position:absolute;right:2px;top:2px;display:flex;gap:4px}
+  .sky-zoom .btn-sm{min-width:30px;padding:3px 8px}
   .cam-vals{grid-column:1/-1;font-family:var(--mono);font-size:11.5px;color:var(--grey-2)}
   html.night .sky-box{filter:invert(1)}   /* drawn with night colours: the sky stays dark */
   /* narrower screens: the sidebar's boxes go on top, and a slim bar keeps the status in sight */
@@ -523,7 +550,7 @@
     <div class="sub">Where the mount can go — <em>anytime, anywhere</em>.</div>
   </div>
   <div class="hdr-right">
-    <div class="ver">v1.9.1</div>
+    <div class="ver">v1.10.0</div>
     <div class="sig">By <strong>Cleber Silva</strong> · UFC/MALTED · <a href="https://github.com/cleber-si/skybound" target="_blank" rel="noopener">source</a></div>
   </div>
 </header>
@@ -580,6 +607,7 @@
         </div>
         <div class="new-hint" id="nHint"></div>
       </div>
+      <div class="tl-empty" id="tgtEmpty"></div>
       <div class="name-msg" id="tMsg"></div>
       <input type="hidden" id="ra"><input type="hidden" id="dec">
       <input type="search" class="tl-filter" id="tgtFilter" placeholder="filter the list" aria-label="filter the target list" hidden>
@@ -601,6 +629,7 @@
         <div class="readout" id="readout"></div>
       </div>
       <div class="clock" id="clock"></div>
+      <div class="wx-side" id="wxSide" hidden></div>
       <div class="countdown">
         <div class="cd-item"><span class="cd-label" id="cdLabelA">Time to limit</span><span class="cd-value" id="cdA">—</span></div>
         <div class="cd-item"><span class="cd-label" id="cdLabelB">Observable in</span><span class="cd-value" id="cdB">—</span></div>
@@ -668,8 +697,8 @@
       <button class="btn-ghost btn-sm" id="altReset" type="button" title="back to 0° … 90°: no altitude limit">default</button>
     </div>
 
-    <details class="wx" id="wxBox">
-      <summary>Weather tonight <span class="hint">· forecast from Open-Meteo</span></summary>
+    <details class="wx" id="wxBox" open>
+      <summary>Weather, noon to noon <span class="hint">· forecast from Open-Meteo</span></summary>
       <div id="wxBody" class="wx-body"></div>
     </details>
     <details class="site-adv" id="siteAdv">
@@ -749,22 +778,37 @@
         <label class="sky-sync" title="when ticked, the time bar moves the page's date and time (status, timers and the comparison field follow); when not, it only moves this view, marked ▼ on the pointing bar">
           <input type="checkbox" id="skySync"> move the page's date &amp; time</label>
       </div>
-      <div class="sky-box"><canvas id="skyCv"></canvas><div id="skyTip"></div></div>
+      <div class="sky-box"><canvas id="skyCv"></canvas><div id="skyTip"></div>
+        <div class="sky-zoom" role="group" aria-label="zoom the sky view">
+          <button type="button" class="btn-ghost btn-sm" id="skyZin" title="zoom in (then drag to move the view)" aria-label="zoom in">+</button>
+          <button type="button" class="btn-ghost btn-sm" id="skyZout" title="zoom out" aria-label="zoom out">−</button>
+          <button type="button" class="btn-ghost btn-sm" id="skyZ1" title="the whole sky again">1×</button>
+        </div></div>
       <div class="sky-note" id="skyNote"></div>
       <details class="sky-cam" id="skyCam">
         <summary>All-sky camera image</summary>
         <div class="cam-row">
+          <select id="camPreset" aria-label="a known all-sky camera"><option value="">known cameras…</option></select>
           <input type="url" id="camUrl" placeholder="the camera image's address (https://…/image.jpg)" aria-label="all-sky camera image address" autocomplete="off">
           <button type="button" class="btn-ghost btn-sm" id="camShow">Show</button>
           <button type="button" class="btn-ghost btn-sm" id="camHide" hidden>Hide</button>
         </div>
         <div class="cam-msg" id="camMsg">The camera image goes under the sky view, kept up to date every 2 minutes. Each telescope keeps its own camera, in this browser.</div>
         <div class="cam-align" id="camAlign" hidden>
-          <div class="cam-help">Line the image up with the bright stars drawn on the view (on a clear night): the centre of the image's sky, its horizon, North, and the mirror if East and West are swapped.</div>
-          <label>Centre ← →<input type="range" id="camCx" min="0" max="1" step="0.002"></label>
-          <label>Centre ↑ ↓<input type="range" id="camCy" min="0" max="1" step="0.002"></label>
-          <label>Horizon size<input type="range" id="camR" min="0.1" max="0.8" step="0.002"></label>
-          <label>Rotation<input type="range" id="camRot" min="-180" max="180" step="0.5"></label>
+          <div class="cam-help">Line the image up with the bright stars drawn on the view (on a clear night): the centre of the image's sky, its horizon,
+            North, and the mirror if East and West are swapped. With <b>align with the mouse</b>, drag the image on the view; scroll changes its size,
+            Shift + scroll turns it. The numbers are in the image's own pixels. If the stars match near the zenith but not lower down, try another lens.</div>
+          <label class="cam-chk cam-wide"><input type="checkbox" id="camMouse"> align with the mouse</label>
+          <label>Centre x (px)<input type="number" id="camCx" step="0.5"></label>
+          <label>Centre y (px)<input type="number" id="camCy" step="0.5"></label>
+          <label>Horizon radius (px)<input type="number" id="camR" step="0.5" min="10"></label>
+          <label>Rotation (°)<input type="number" id="camRot" step="0.1" min="-180" max="180"></label>
+          <label>Lens (how the view is drawn under the image)
+            <select id="camLens">
+              <option value="equidistant">equidistant: altitude even from zenith to horizon</option>
+              <option value="equisolid">equal-area (equisolid): many fisheye lenses</option>
+              <option value="stereographic">stereographic: the horizon spread out</option>
+            </select></label>
           <label>Opacity<input type="range" id="camOp" min="0.1" max="1" step="0.05"></label>
           <label class="cam-chk"><input type="checkbox" id="camFlip"> mirror (East ↔ West)</label>
           <label class="cam-chk"><input type="checkbox" id="camStars" checked> bright stars</label>
@@ -1036,7 +1080,7 @@
 
 <!-- each file is asked for with ?v=<version>, so a new version never mixes with files
      the browser kept from an older one: change it with the header's version -->
-<script src="js/sites.js?v=1.9.1"></script>
+<script src="js/sites.js?v=1.10.0"></script>
 <script>
 "use strict";
 /* Numbers use the dot: a decimal comma typed or pasted into a number field (or RA/Dec) becomes a dot.
@@ -1463,9 +1507,11 @@ function tgtFormClear(){ $("tName").value=""; $("nRA").value=""; $("nDec").value
 const PIN_STORE="skybound.newpin.v1";
 let NEWPIN=false, NEWOPEN=false;
 function newShow(){
-  const open=NEWPIN||NEWOPEN||!TARGETS.length, b=$("tgtNew"), pin=$("newPin");
+  const open=NEWPIN||NEWOPEN, b=$("tgtNew"), pin=$("newPin");
   $("newTgt").hidden=!open;
-  b.hidden=NEWPIN||!TARGETS.length;            // nothing to open: the form is there anyway
+  b.hidden=NEWPIN;
+  b.classList.toggle("need",!TARGETS.length&&!open);    // an empty list: this is where to start
+  $("tgtEmpty").textContent=!TARGETS.length&&!open?"No targets yet: press + to add one (a name to look up, or RA and Dec).":"";
   b.textContent=open?"−":"+"; b.setAttribute("aria-expanded",String(open)); b.title=open?"close the form":"add a target";
   pin.classList.toggle("on",NEWPIN); pin.setAttribute("aria-pressed",String(NEWPIN));
   pin.title=NEWPIN?"pinned: the form stays open (click to let it close after each target)":"keep this form open"; }
@@ -1577,7 +1623,7 @@ function renderSky(refMs,lat,lon,why){
   $("summary").innerHTML = why==="choose a target"
     ? "No target selected: pick one from the target list, or add a new one."
     : why==="enter a target"
-    ? "No target yet: type a name or RA/Dec under <i>New target</i>. Until then the plot shows the night and the Moon."
+    ? "No target yet: press <b>+</b> under <i>Targets</i> to add one (a name, or RA and Dec). Until then the plot shows the night and the Moon."
     : "These RA / Dec can't be read (formats above each box). The plot shows the night and the Moon.";
   $("windows").innerHTML="";
   const ticks=hourTicks(cw.base,cw.end);
@@ -1587,6 +1633,31 @@ function renderSky(refMs,lat,lon,why){
   if(window.SiteTools) SiteTools.update({cw,refMs,lat,lon});
   if(liveMode){ tickTimer=setInterval(()=>{ const now=Date.now(); $("when").value=fmtISO(now); fillSky(now,ctx,why); },1000);
     refreshTimer=setInterval(render,30000); }
+  if(typeof Field!=="undefined") Field.onRender();
+}
+
+// no observatory chosen yet (a first visit): no night to compute, the plot waits for one
+function renderNoSite(refMs,ra,dec){
+  ACTIVE=isFinite(ra)&&isFinite(dec)?tgtFind(ra,dec):-1; tgtUI();
+  lastCtx=null; SB_STATE=null; plotGeom=null; TL_ARGS=null;
+  tA_ts=tB_ts=null; tA_label="Time to limit"; tB_label="Observable in"; paintTimers(refMs);
+  $("precBox").textContent=""; $("visDate").textContent=""; $("windows").innerHTML="";
+  const ptb=$("ptBadge"); ptb.className="badge b-none"; ptb.firstChild.textContent="—"; $("ptSub").textContent="choose an observatory";
+  const skb=$("skyBadge"); skb.className="badge b-none"; skb.firstChild.textContent="—"; $("skySub").textContent="";
+  sideStatus(null,""); $("readout").innerHTML="";
+  $("clock").innerHTML="UT <b>"+clockU(refMs)+"</b> &nbsp;·&nbsp; JD <b>"+jdFromMs(refMs).toFixed(5)+"</b>";
+  $("summary").innerHTML="Choose an observatory first, under <a href=\"#obsCard\" class=\"obs-go\">Observatory &amp; night</a>: find it by name, "
+    +"click its dot on the map, or use <i>My location</i>. Then add a target with <b>+</b>.";
+  const NV=document.documentElement.classList.contains("night");
+  { const {g,W}=setupCanvas($("timeline"),NV?50:44); g.fillStyle=NV?"#262626":"#e6ebf2"; g.fillRect(PADL,5,W-PADR_OFF-PADL,NV?22:24); }
+  const cv=$("airmass"), H=Math.round(cv.clientWidth*8/16), {g,W}=setupCanvas(cv,H), ov=$("amOverlay"), dpr=window.devicePixelRatio||1;
+  ov.style.height=H+"px"; ov.width=W*dpr; ov.height=H*dpr;
+  g.fillStyle=NV?"#1a1f2b":"#f7f9fc"; g.fillRect(PADL,14,W-PADR_OFF-PADL,H-36);
+  g.fillStyle=NV?"#c3ccd8":"#5b6b7d"; g.font="13px "+FF; g.textAlign="center"; g.textBaseline="middle";
+  g.fillText("Choose an observatory to see the night here",PADL+(W-PADR_OFF-PADL)/2,H/2-4);
+  if(window.SkyView) SkyView.update(null);
+  if(window.SiteTools) SiteTools.update(null);
+  if(liveMode) refreshTimer=setInterval(render,30000);
   if(typeof Field!=="undefined") Field.onRender();
 }
 
@@ -1601,7 +1672,7 @@ const narrow=window.matchMedia("(max-width:1099px)");
 function miniShow(){ $("miniBar").hidden=!narrow.matches; }
 (narrow.addEventListener?narrow.addEventListener("change",miniShow):narrow.addListener(miniShow));
 function remUI(){                          // one line: the telescope and its limits
-  const o=$("scope").selectedOptions[0]; $("remScope").textContent=!o?"":o.value==="custom"?"Custom site":o.textContent;
+  const o=$("scope").selectedOptions[0]; $("remScope").textContent=!o||o.value===""?"no observatory yet":o.value==="custom"?"Custom site":o.textContent;
   $("remLim").textContent=hasTable()?"limits: "+$("limName").textContent:altOn()?"altitude "+ALTLIM.lo+"° to "+ALTLIM.hi+"°":"no pointing limits"; }
 const SIDE_STORE="skybound.side.v1";
 function setFold(on){ $("layout").classList.toggle("folded",on);
@@ -1639,6 +1710,9 @@ function render(){
   const refMs=liveMode?Date.now():parseISO($("when").value);
   if(liveMode) $("when").value=fmtISO(refMs);
   SITE_P = pressFromAlt(parseFloat($("alt").value)); CONV = $("azconv").value; remUI();
+  $("scope").classList.toggle("need",noSite());
+  if(noSite()){ renderNoSite(refMs,ra,dec); return; }
+  siteStore();
   if(!isFinite(ra)||!isFinite(dec)){
     const empty=!$("ra").value.trim() && !$("dec").value.trim();
     ACTIVE=-1; tgtUI();
@@ -1875,9 +1949,34 @@ function buildScopeSelect(){ const sel=$("scope"); const groups={};
   let html="";
   for(const g of Object.keys(groups).sort()){ groups[g].sort((a,b)=>a[1].localeCompare(b[1])); html+='<optgroup label="'+escH(g)+'">';
     groups[g].forEach(([i,nm])=> html+='<option value="'+i+'">'+nm+'</option>'); html+='</optgroup>'; }
-  html+='<option value="custom">Custom…</option>'; sel.innerHTML=html; sel.value="0"; }
-function applyScope(){ const v=$("scope").value; if(v==="custom") return;
+  html+='<option value="custom">Custom…</option>';
+  sel.innerHTML='<option value="" disabled>choose an observatory…</option>'+html; sel.value=""; }
+function applyScope(){ const v=$("scope").value; if(v==="custom"||v==="") return;
   const s=SITES[+v]; $("lat").value=s[2]; $("lon").value=s[3]; $("alt").value=s[4]; siteZone=s[5]; render(); }
+/* the observatory chosen, kept in this browser: a listed one by its name (the list can grow),
+   a custom one by its coordinates, height and time zone. A first visit has none: the page waits. */
+const SITE_STORE="skybound.site.v1";
+let siteStored=null;
+const noSite=()=>$("scope").value==="";
+function siteStore(){
+  const v=$("scope").value; if(v==="") return;
+  const o=v==="custom"?{custom:true,lat:+$("lat").value,lon:+$("lon").value,alt:+$("alt").value,zone:siteZone}:{name:SITES[+v][1]};
+  const j=JSON.stringify(o); if(j===siteStored) return; siteStored=j;
+  try{ localStorage.setItem(SITE_STORE,j); }catch(e){ /* this visit only */ } }
+function siteRestore(){
+  let o=null, seen=false;
+  try{ o=JSON.parse(localStorage.getItem(SITE_STORE)||"null");
+    for(let k=0;k<localStorage.length;k++) if(/^skybound\./.test(localStorage.key(k))) seen=true; }catch(e){ o=null; }
+  const take=i=>{ const s=SITES[i]; $("scope").value=String(i); $("lat").value=s[2]; $("lon").value=s[3]; $("alt").value=s[4]; siteZone=s[5]; };
+  if(o&&o.custom&&isFinite(o.lat)&&isFinite(o.lon)){
+    $("lat").value=o.lat; $("lon").value=o.lon; if(isFinite(o.alt)) $("alt").value=o.alt; if(o.zone) siteZone=o.zone;
+    $("scope").value="custom"; return; }
+  if(o&&o.name){ const i=SITES.findIndex(s=>s[1]===o.name); if(i>=0){ take(i); return; } }
+  // used SkyBound before v1.10.0: the telescope kept by the field tools (by its place in the list), else the first one
+  let old=null; try{ old=JSON.parse(localStorage.getItem("skybound.v1")||"null"); }catch(e){ old=null; }
+  if(old&&/^\d+$/.test(old.scope||"")&&+old.scope<SITES.length){ take(+old.scope); return; }
+  if(seen) take(0);
+}
 const LIM_STORE="skybound.limits.v1";
 function limLabel(label,skipped){ const tag=POINTS.length?label+" · "+POINTS.length+" azimuths, interpolated":label;
   $("csvName").textContent=tag; $("limName").textContent=tag; $("csvReset").hidden=!hasTable(); $("altRow").hidden=hasTable();
@@ -1912,7 +2011,7 @@ $("tgtFoot").addEventListener("click",e=>{ const id=e.target.id;
 $("tgtFilter").addEventListener("input",tgtUI);
 $("tgtSort").addEventListener("click",tgtSortAZ);
 for(const id of ["tName","nRA","nDec"]){ $(id).addEventListener("input",newHint);
-  $(id).addEventListener("keydown",e=>{ if(e.key==="Escape"&&!NEWPIN&&TARGETS.length){ newOpen(false); $("tgtNew").focus(); } }); }
+  $(id).addEventListener("keydown",e=>{ if(e.key==="Escape"&&!NEWPIN){ newOpen(false); $("tgtNew").focus(); } }); }
 $("tgtNew").addEventListener("click",()=>newOpen(!(NEWOPEN||NEWPIN)));
 $("newPin").addEventListener("click",()=>{ NEWPIN=!NEWPIN; NEWOPEN=true;   // unpinned: stays open until the next target
   try{ localStorage.setItem(PIN_STORE,NEWPIN?"1":"0"); }catch(e){ /* this visit only */ } newShow(); });
@@ -2074,13 +2173,15 @@ $("toggleWins").addEventListener("click",()=>{ const w=$("windows"); const hidde
   $("toggleWins").setAttribute("aria-expanded",String(hidden)); });
 const openSite=e=>{ e.preventDefault(); const d=$("siteAdv"); d.open=true; d.scrollIntoView({behavior:"smooth",block:"start"}); };
 $("openSite").addEventListener("click",openSite);
-$("summary").addEventListener("click",e=>{ if(e.target.closest(".lim-open")) openSite(e); });
+$("summary").addEventListener("click",e=>{ if(e.target.closest(".lim-open")) openSite(e);
+  if(e.target.closest(".obs-go")){ e.preventDefault(); $("obsCard").scrollIntoView({behavior:"smooth",block:"start"}); $("siteFind").focus({preventScroll:true}); } });
 $("airmass").addEventListener("mousemove",onAmMove);
 $("airmass").addEventListener("mouseleave",hideTip);
 window.addEventListener("resize",()=>render());
 
 buildScopeSelect();
 $("when").value=fmtISO(Date.now());
+siteRestore();
 tgtRestore();                          // first: a redraw stores the list, so it must be back in place
 try{ const v=JSON.parse(localStorage.getItem(LIM_STORE)||"null"); if(v&&v.text) setCSV(v.text,v.label||"your limits",true); }catch(e){ /* none kept */ }
 try{ const v=JSON.parse(localStorage.getItem(ALT_STORE)||"null");
@@ -2099,13 +2200,13 @@ miniShow();
 newHint();
 render();
 </script>
-<script src="js/lookup.js?v=1.9.1"></script>
-<script src="js/fov.js?v=1.9.1"></script>
-<script src="js/hips.js?v=1.9.1"></script>
-<script src="js/engine.js?v=1.9.1"></script>
-<script src="js/field.js?v=1.9.1"></script>
-<script src="js/worldmap.js?v=1.9.1"></script>
-<script src="js/site.js?v=1.9.1"></script>
-<script src="js/sky.js?v=1.9.1"></script>
+<script src="js/lookup.js?v=1.10.0"></script>
+<script src="js/fov.js?v=1.10.0"></script>
+<script src="js/hips.js?v=1.10.0"></script>
+<script src="js/engine.js?v=1.10.0"></script>
+<script src="js/field.js?v=1.10.0"></script>
+<script src="js/worldmap.js?v=1.10.0"></script>
+<script src="js/site.js?v=1.10.0"></script>
+<script src="js/sky.js?v=1.10.0"></script>
 </body>
 </html>

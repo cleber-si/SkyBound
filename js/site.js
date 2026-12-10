@@ -12,6 +12,8 @@
   const ISSUE = "https://github.com/cleber-si/SkyBound/issues/new";
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const key = (s) => String(s).toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "");
+  // this file's ?v=, for the borders loaded later (the same version as the page)
+  const VER = ((document.currentScript && /[?&]v=([^&]+)/.exec(document.currentScript.src)) || [])[1] || "";
   const st = { S: null, hits: [], pick: -1, view: null, drag: null, wx: new Map(), wxKey: "", wxBusy: "" };
 
   /* ---- distances ------------------------------------------------------------ */
@@ -32,8 +34,7 @@
   function choose(i) {                          // a listed observatory, as if picked in the select
     const sel = $("scope");
     sel.value = String(i);
-    sel.dispatchEvent(new Event("change"));
-    drawMap();
+    sel.dispatchEvent(new Event("change"));      // (the map folds away: the select's change does it)
   }
   // a custom site: coordinates (and height when known); the time zone is given (your device's), or
   // else the nearest observatory's (flagged to check when it is more than 300 km away)
@@ -50,6 +51,7 @@
     }
     $("scope").value = "custom";
     $("lat").dispatchEvent(new Event("change"));           // the page: custom site, redrawn
+    mapShow(false);
     return { n, zoneNote };
   }
   function askUrl(name, lat, lon) {
@@ -108,6 +110,9 @@
     for (let lat = -60; lat <= 60; lat += 30) grat += `M-1800 ${-lat * 10}H1800`;
     g.appendChild(svgEl("path", { class: "grat", d: grat }));
     g.appendChild(svgEl("path", { class: "land", d: window.SB_LAND || "" }));
+    g.appendChild(svgEl("path", { id: "mapB1", class: "bord1", d: "" }));
+    g.appendChild(svgEl("path", { id: "mapB0", class: "bord0", d: "" }));
+    borders();
     const dots = svgEl("g", { id: "mapDots" });
     SITES.forEach((s, i) => { const c = svgEl("circle", { class: "obs" + (i < 15 ? " ours" : ""), cx: s[3] * 10, cy: -s[2] * 10, r: 6, "data-i": i }); dots.appendChild(c); });
     g.appendChild(dots);
@@ -116,12 +121,27 @@
     st.view = Object.assign({}, WORLD);
     setView();
   }
+  // country and state borders (js/borders.js, ~120 kB): loaded the first time the map opens
+  function borders() {
+    const put = () => { const B = window.SB_BORDERS; if (!B) return; $("mapB0").setAttribute("d", B.countries); $("mapB1").setAttribute("d", B.states); };
+    if (window.SB_BORDERS) { put(); return; }
+    const sc = document.createElement("script");
+    sc.src = "js/borders.js" + (VER ? "?v=" + VER : ""); sc.onload = put;
+    sc.onerror = () => { /* the map works without them */ };
+    document.head.appendChild(sc);
+  }
+  function mapShow(open) {
+    $("siteMap").hidden = !open; $("siteMapBtn").setAttribute("aria-expanded", String(open));
+    $("siteMapBtn").classList.toggle("on", open);
+    if (open) { buildMap(); drawMap(); }
+  }
   function setView() {
     const v = st.view, svg = $("mapSvg");
     // never wider than the world, never off its edges
     v.w = Math.min(WORLD.w, Math.max(40, v.w)); v.h = v.w / 2;
     v.x = Math.min(WORLD.x + WORLD.w - v.w, Math.max(WORLD.x, v.x)); v.y = Math.min(WORLD.y + WORLD.h - v.h, Math.max(WORLD.y, v.y));
     svg.setAttribute("viewBox", `${v.x} ${v.y} ${v.w} ${v.h}`);
+    svg.classList.toggle("near", v.w < 1500);              // zoomed in: the states' borders too
     drawMap();
   }
   function drawMap() {
@@ -163,9 +183,11 @@
     $("mapNo").onclick = () => { p.hidden = true; };
     $("mapUse").onclick = () => {
       p.hidden = true;
-      const r = custom(lat, lon, null, null);
-      msg("", `Custom site at ${fmtLat(lat)} ${fmtLon(lon)}; ${r.zoneNote}. <b>Check the height</b> (kept: ${esc($("alt").value)} m) under <i>Site coordinates</i>.`);
-      drawMap();
+      const r = custom(lat, lon, null, null), head = `Custom site at ${fmtLat(lat)} ${fmtLon(lon)}; ${r.zoneNote}.`;
+      msg("", `${head} Height: asking for the terrain's…`);
+      fillHeight(lat, lon, (h, e) => msg("", h != null
+        ? `${head} Height ${h} m, the terrain there from ${DEM_CREDIT}: check it under <i>Site coordinates</i>.`
+        : `${head} The terrain's height couldn't be fetched (${esc(e.message || "no network")}): <b>check the height</b> (kept: ${esc($("alt").value)} m) under <i>Site coordinates</i>.`));
     };
   }
 
@@ -177,35 +199,62 @@
       const c = pos.coords, zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
       const r = custom(c.latitude, c.longitude, c.altitude, zone, "this device's");
       const n = r.n, near = n.i >= 0 ? SITES[n.i] : null;
-      msg("", `Your location: ${fmtLat(c.latitude)} ${fmtLon(c.longitude)}${c.accuracy ? ` (±${Math.round(c.accuracy)} m)` : ""},
-        ${c.altitude != null ? `height ${Math.round(c.altitude)} m` : "height not given by the device (kept: " + esc($("alt").value) + " m)"}; ${r.zoneNote}.
-        ${near ? `Nearest observatory: <b>${esc(near[1])}</b>, ${n.km < 10 ? n.km.toFixed(1) : Math.round(n.km)} km away.
-        <button type="button" class="btn-ghost btn-sm" id="siteUseNear">use it</button>` : ""}`);
-      const b = $("siteUseNear"); if (b) b.onclick = () => { choose(n.i); msg("", `${esc(near[1])} chosen.`); };
-      drawMap();
+      const show = (height) => {
+        msg("", `Your location: ${fmtLat(c.latitude)} ${fmtLon(c.longitude)}${c.accuracy ? ` (±${Math.round(c.accuracy)} m)` : ""}, ${height}; ${r.zoneNote}.
+          ${near ? `Nearest observatory: <b>${esc(near[1])}</b>, ${n.km < 10 ? n.km.toFixed(1) : Math.round(n.km)} km away.
+          <button type="button" class="btn-ghost btn-sm" id="siteUseNear">use it</button>` : ""}`);
+        const b = $("siteUseNear"); if (b) b.onclick = () => { choose(n.i); msg("", `${esc(near[1])} chosen.`); };
+      };
+      if (c.altitude != null) { show(`height ${Math.round(c.altitude)} m (from the device)`); return; }
+      // most devices give no height: the terrain's, from a digital elevation model
+      show("height: asking for the terrain's…");
+      fillHeight(c.latitude, c.longitude, (h, e) => show(h != null
+        ? `height ${h} m, the terrain there from ${DEM_CREDIT}`
+        : `height not given by the device and the terrain's couldn't be fetched (${esc(e.message || "no network")}); kept: ${esc($("alt").value)} m`));
     }, (e) => {
       msg("bad", e.code === 1 ? "The location wasn't shared (the browser asked, and it was refused or blocked for this page)."
         : e.code === 3 ? "The device took too long to give its location. Try again." : "The device's location isn't available right now.");
     }, { enableHighAccuracy: false, timeout: 15000, maximumAge: 600000 });
   }
 
-  /* ---- tonight's weather (Open-Meteo) --------------------------------------------- */
+  /* ---- the weather (Open-Meteo), noon to noon like the plot ----------------------------- */
   const WX_VARS = ["cloud_cover", "cloud_cover_low", "cloud_cover_mid", "cloud_cover_high", "precipitation_probability", "relative_humidity_2m", "wind_speed_10m", "temperature_2m"];
+  const WX_OPEN = "skybound.wxopen.v1";
   const ymd = (ms) => new Date(ms).toISOString().slice(0, 10);
+  const wxKey = (S) => `${(+S.lat).toFixed(3)},${(+S.lon).toFixed(3)},${ymd(S.cw.base)},${ymd(S.cw.end)}`;
+  // colour scales: [value, [r, g, b]] stops, interpolated. Dark blue is what an observer wants.
+  const SCALE = {
+    cloud: [[0, [22, 58, 112]], [30, [58, 98, 160]], [60, [140, 165, 200]], [85, [222, 228, 236]], [100, [250, 250, 250]]],
+    rain: [[0, [22, 58, 112]], [20, [70, 112, 168]], [50, [150, 190, 120]], [80, [235, 175, 60]], [100, [205, 70, 60]]],
+    hum: [[0, [22, 58, 112]], [50, [40, 80, 140]], [75, [120, 150, 195]], [90, [220, 226, 236]], [100, [250, 250, 250]]],
+    wind: [[0, [22, 58, 112]], [15, [50, 92, 150]], [30, [130, 160, 200]], [45, [235, 180, 80]], [60, [205, 70, 60]]],
+    temp: [[-10, [120, 160, 220]], [0, [185, 210, 240]], [10, [236, 240, 245]], [20, [248, 220, 170]], [30, [240, 160, 100]], [40, [210, 90, 70]]],
+  };
+  function colour(sc, v) {
+    const S = SCALE[sc]; if (v == null) return null;
+    if (v <= S[0][0]) return S[0][1];
+    for (let k = 1; k < S.length; k++) if (v <= S[k][0]) {
+      const [a, ca] = S[k - 1], [b, cb] = S[k], t = (v - a) / (b - a);
+      return ca.map((x, i) => Math.round(x + (cb[i] - x) * t));
+    }
+    return S[S.length - 1][1];
+  }
+  const css = (c) => `rgb(${c[0]},${c[1]},${c[2]})`;
+  const light = (c) => 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2] < 140;    // white numbers on it
+  const gradient = (sc) => `linear-gradient(90deg,${SCALE[sc].map(([, c], k, A) => `${css(c)} ${Math.round(k / (A.length - 1) * 100)}%`).join(",")})`;
   function wxUpdate() {
     const S = st.S, body = $("wxBody");
-    if (!S || !$("wxBox").open) return;
-    const lat = +S.lat, lon = +S.lon, start = ymd(S.cw.base), end = ymd(S.cw.end);
-    const k = `${lat.toFixed(3)},${lon.toFixed(3)},${start},${end}`;
+    if (!S) { body.innerHTML = "Choose an observatory first."; st.wxKey = ""; wxSide(null); return; }
+    const lat = +S.lat, lon = +S.lon, start = ymd(S.cw.base), end = ymd(S.cw.end), k = wxKey(S);
     const today = Date.now();
     if (S.cw.end < today - 92 * 86400000 || S.cw.base > today + 15 * 86400000) {
-      body.innerHTML = "Open-Meteo's forecasts reach 16 days ahead (and 92 days back): no weather for this night."; st.wxKey = k; return;
+      body.innerHTML = "Open-Meteo's forecasts reach 16 days ahead (and 92 days back): no weather for this night."; st.wxKey = k; wxSide(null); return;
     }
     const hit = st.wx.get(k);
-    if (hit && today - hit.at < 30 * 60000) { if (st.wxKey !== k + "|" + hit.at) wxShow(hit, S); return; }
+    if (hit && today - hit.at < 30 * 60000) { wxShow(hit, S); return; }
     if (st.wxBusy === k) return;
     st.wxBusy = k;
-    body.innerHTML = "asking Open-Meteo…";
+    if (!hit) { body.innerHTML = "asking Open-Meteo…"; wxSide(null); }
     const url = "https://api.open-meteo.com/v1/forecast?latitude=" + lat.toFixed(4) + "&longitude=" + lon.toFixed(4)
       + "&hourly=" + WX_VARS.join(",") + "&timeformat=unixtime&timezone=GMT&start_date=" + start + "&end_date=" + end;
     fetch(url).then((r) => r.json().then((js) => ({ ok: r.ok, js }))).then(({ ok, js }) => {
@@ -213,44 +262,134 @@
       if (!ok || js.error) throw new Error(js.reason || "no answer");
       const rec = { at: Date.now(), js };
       st.wx.set(k, rec);
-      if (st.S && `${(+st.S.lat).toFixed(3)},${(+st.S.lon).toFixed(3)},${ymd(st.S.cw.base)},${ymd(st.S.cw.end)}` === k) wxShow(rec, st.S);
+      if (st.S && wxKey(st.S) === k) wxShow(rec, st.S);
     }).catch((e) => {
       st.wxBusy = "";
+      if (hit) { wxShow(hit, S); return; }                     // an older forecast is still worth showing
       body.innerHTML = "Open-Meteo didn't answer (" + esc(e.message || "no network") + "). The rest of the page works without it.";
+      wxSide(null);
     });
   }
-  function wxShow(rec, S) {
-    const h = rec.js.hourly || {}, t = h.time || [], sc = siteCtx(+S.lat, +S.lon);
-    st.wxKey = `${(+S.lat).toFixed(3)},${(+S.lon).toFixed(3)},${ymd(S.cw.base)},${ymd(S.cw.end)}|${rec.at}`;
-    // the night's hours: from the hour before sunset to the hour after sunrise
-    const cols = [];
+  // the hours of the night window (noon to noon), with every value; and the sky's darkness every 10 minutes
+  function wxHours(rec, S) {
+    const h = rec.js.hourly || {}, t = h.time || [], out = [];
+    const v = (name, k) => { const a = h[name]; return a && a[k] != null ? a[k] : null; };
     t.forEach((s, k) => {
       const ms = s * 1000;
-      if (ms < S.cw.base || ms > S.cw.end) return;
-      if (sunAlt(new Date(ms), sc) < 0 || sunAlt(new Date(ms - 3600000), sc) < 0 || sunAlt(new Date(ms + 3600000), sc) < 0) cols.push(k);
+      if (ms + 3600000 <= S.cw.base || ms >= S.cw.end) return;
+      const o = { ms }; WX_VARS.forEach((n) => { o[n] = v(n, k); }); out.push(o);
     });
-    if (!cols.length) { $("wxBody").innerHTML = "No hourly forecast for this night."; return; }
-    const v = (name, k) => { const a = h[name]; return a && a[k] != null ? a[k] : null; };
-    const now = Date.now();
-    const cloud = (x) => x == null ? "" : `background:rgba(91,107,125,${(0.08 + 0.62 * x / 100).toFixed(2)});color:${x > 60 ? "#fff" : "inherit"}`;
-    const row = (lab, name, unit, style) => `<tr><th>${lab}</th>` + cols.map((k) => {
-      const x = v(name, k), on = Math.abs(t[k] * 1000 - now) < 1800000;
-      return `<td class="${on ? "now" : ""}" style="${style ? style(x) : ""}">${x == null ? "—" : Math.round(x) + unit}</td>`; }).join("") + "</tr>";
+    return out;
+  }
+  function wxShow(rec, S) {
+    st.wxKey = wxKey(S) + "|" + rec.at;
+    const hrs = wxHours(rec, S);
+    wxSide(hrs.length ? hrs : null, S);
+    if (!$("wxBox").open) return;
+    if (!hrs.length) { $("wxBody").innerHTML = "No hourly forecast for this night."; st.stripKey = ""; return; }
+    // the strip is rebuilt only for a new forecast, night or width; the page's time just moves its line
+    const sk = st.wxKey + "|" + $("wxBody").clientWidth;
+    if (sk === st.stripKey && $("wxStrip")) { wxNow(S); return; }
+    st.stripKey = sk;
+    const span = S.cw.end - S.cw.base, pct = (ms) => Math.max(0, Math.min(100, (ms - S.cw.base) / span * 100));
+    const cellW = ($("wxBody").clientWidth - 84) / (span / 3600000), nums = cellW >= 24;
+    const row = (lab, name, sc, fmt, sub) => `<div class="wx-row"><span class="wx-lab${sub ? " sub" : ""}">${lab}</span><div class="wx-bar">`
+      + hrs.map((o) => {
+        const x = o[name], c = colour(sc, x), l = pct(o.ms), w = pct(o.ms + 3600000) - l;
+        if (w <= 0) return "";
+        return `<i style="left:${l.toFixed(3)}%;width:${w.toFixed(3)}%;${c ? "background:" + css(c) : ""}"${c && light(c) ? ' class="lt"' : ""}>${fmt && nums && x != null ? fmt(x) : ""}</i>`;
+      }).join("") + "</div></div>";
+    // the sky: day, the twilights, night (as the plot shades them)
+    const sc = siteCtx(+S.lat, +S.lon), stops = [];
+    const tone = (a) => a > 0 ? "#cfe3f7" : a > -6 ? "#8fb0d6" : a > -12 ? "#4f72a3" : a > -18 ? "#27406b" : "#0f1d38";
+    let prev = null;
+    for (let ms = S.cw.base; ms <= S.cw.end; ms += 600000) {
+      const c = tone(sunAlt(new Date(ms), sc)), p = pct(ms).toFixed(2);
+      if (c !== prev) { if (prev) stops.push(`${prev} ${p}%`); stops.push(`${c} ${p}%`); prev = c; }
+    }
+    stops.push(`${prev} 100%`);
+    // hour labels every 3 hours of local time
+    let ax = "";
+    for (let ms = S.cw.base; ms <= S.cw.end; ms += 3600000) {
+      const hh = lp(ms).getUTCHours(); if (hh % 3) continue;
+      const x = pct(ms), tr = x < 3 ? "none" : x > 97 ? "translateX(-100%)" : "translateX(-50%)";   // the ends inside the strip
+      ax += `<span style="left:${x.toFixed(2)}%;transform:${tr}">${String(hh).padStart(2, "0")}h</span>`;
+    }
     const lat = rec.js.latitude, lon = rec.js.longitude, el = rec.js.elevation;
-    $("wxBody").innerHTML = `<div class="wx-scroll"><table class="wx-tab">
-      <thead><tr><th>local time</th>${cols.map((k) => `<td>${hmL(t[k] * 1000)}</td>`).join("")}</tr></thead><tbody>
-      ${row("clouds", "cloud_cover", "%", cloud)}
-      ${row("· low", "cloud_cover_low", "%", cloud)}
-      ${row("· mid", "cloud_cover_mid", "%", cloud)}
-      ${row("· high", "cloud_cover_high", "%", cloud)}
-      ${row("rain chance", "precipitation_probability", "%")}
-      ${row("humidity", "relative_humidity_2m", "%")}
-      ${row("wind", "wind_speed_10m", "")}
-      ${row("temperature", "temperature_2m", "°")}
-      </tbody></table></div>
-      <div class="wx-note">Wind in km/h, temperature in °C; clouds: low below 3 km, mid 3–8 km, high above. A model forecast for the grid point
-      ${fmtLat(lat)} ${fmtLon(lon)}${el != null ? `, ${Math.round(el)} m` : ""}: a mountain site can be above the low clouds the model puts there.
+    const key = (lab, sc, a, b) => `<span>${lab} <span>${a}</span><b style="background:${gradient(sc)}"></b><span>${b}</span></span>`;
+    $("wxBody").innerHTML = `<div class="wx-strip" id="wxStrip">
+      <div class="wx-axis">${ax}</div>
+      <div class="wx-row"><span class="wx-lab">sky</span><div class="wx-bar" style="background:linear-gradient(90deg,${stops.join(",")})"></div></div>
+      ${row("clouds", "cloud_cover", "cloud")}
+      ${row("low", "cloud_cover_low", "cloud", null, true)}
+      ${row("mid", "cloud_cover_mid", "cloud", null, true)}
+      ${row("high", "cloud_cover_high", "cloud", null, true)}
+      ${row("rain chance", "precipitation_probability", "rain")}
+      ${row("humidity", "relative_humidity_2m", "hum")}
+      ${row("wind", "wind_speed_10m", "wind", (x) => Math.round(x))}
+      ${row("temperature", "temperature_2m", "temp", (x) => Math.round(x) + "°")}
+      <div class="wx-now" id="wxNow"></div><div class="wx-col" id="wxCol"></div><div class="wx-tip" id="wxTip"></div></div>
+      <div class="wx-key">${key("clouds", "cloud", "clear", "overcast")}${key("rain", "rain", "0", "100%")}${key("humidity", "hum", "dry", "100%")}
+        ${key("wind", "wind", "calm", "60 km/h")}<span>sky: day, twilights, night</span><span>the gold line: the page's time</span></div>
+      <div class="wx-note">Hover an hour for its numbers. Wind in km/h at 10 m, temperature in °C; clouds: low below 3 km, mid 3–8 km, high above.
+      A model forecast for the grid point ${fmtLat(lat)} ${fmtLon(lon)}${el != null ? `, ${Math.round(el)} m` : ""}: a mountain site can be above the low clouds the model puts there.
       Fetched ${hmL(rec.at)}. Weather data by <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a> (CC BY 4.0).</div>`;
+    st.wxHrs = hrs;
+    wxNow(S);
+  }
+  function wxNow(S) {                       // the gold line: the page's date and time
+    const n = $("wxNow"); if (!n) return;
+    const f = (S.refMs - S.cw.base) / (S.cw.end - S.cw.base);
+    n.hidden = !(f >= 0 && f <= 1);
+    n.style.left = `calc(84px + (100% - 84px) * ${Math.max(0, Math.min(1, f)).toFixed(4)})`;
+  }
+  function wxHover(ev) {
+    const strip = $("wxStrip"), S = st.S; if (!strip || !S || !st.wxHrs) return;
+    const r = strip.getBoundingClientRect(), x0 = 84, w = r.width - x0, fx = (ev.clientX - r.left - x0) / w;
+    const tip = $("wxTip"), col = $("wxCol");
+    if (fx < 0 || fx > 1) { tip.style.display = "none"; col.style.display = "none"; return; }
+    const ms = S.cw.base + fx * (S.cw.end - S.cw.base), o = st.wxHrs.find((q) => ms >= q.ms && ms < q.ms + 3600000);
+    if (!o) { tip.style.display = "none"; col.style.display = "none"; return; }
+    const f = (v, u) => v == null ? "—" : Math.round(v) + u;
+    tip.innerHTML = `<b>${hmL(o.ms)}–${hmL(o.ms + 3600000)}</b><br>clouds ${f(o.cloud_cover, "%")} (low ${f(o.cloud_cover_low, "")}, mid ${f(o.cloud_cover_mid, "")}, high ${f(o.cloud_cover_high, "")})<br>
+      rain chance ${f(o.precipitation_probability, "%")} · humidity ${f(o.relative_humidity_2m, "%")}<br>wind ${f(o.wind_speed_10m, " km/h")} · ${f(o.temperature_2m, " °C")}`;
+    const span = S.cw.end - S.cw.base, l = Math.max(0, (o.ms - S.cw.base) / span), rr = Math.min(1, (o.ms + 3600000 - S.cw.base) / span);
+    col.style.display = "block"; col.style.left = (x0 + l * w) + "px"; col.style.width = ((rr - l) * w) + "px";
+    tip.style.display = "block";
+    const lx = ev.clientX - r.left + 14;
+    tip.style.left = Math.max(0, Math.min(lx, r.width - tip.offsetWidth)) + "px"; tip.style.top = (ev.clientY - r.top + 16) + "px";
+  }
+  // one line in the sidebar: the forecast for the hour of the page's date and time
+  function wxSide(hrs, S) {
+    const box = $("wxSide");
+    const o = hrs && S && hrs.find((q) => S.refMs >= q.ms && S.refMs < q.ms + 3600000);
+    if (!o || o.cloud_cover == null) { box.hidden = true; box.innerHTML = ""; return; }
+    const f = (v, u) => v == null ? "—" : Math.round(v) + u;
+    box.hidden = false;
+    box.innerHTML = `<i class="wx-chip" style="background:${css(colour("cloud", o.cloud_cover))}" title="cloud cover: dark blue is clear, white is overcast"></i>
+      <span><b>Clouds ${f(o.cloud_cover, "%")}</b> · rain ${f(o.precipitation_probability, "%")} · humidity ${f(o.relative_humidity_2m, "%")} ·
+      wind ${f(o.wind_speed_10m, " km/h")} · ${f(o.temperature_2m, " °C")} <span class="hint">(forecast, ${hmL(o.ms)}–${hmL(o.ms + 3600000)})</span></span>`;
+  }
+
+  /* ---- the height of a place: Copernicus DEM (GLO-90) through Open-Meteo's elevation API ---- */
+  function elevation(lat, lon) {
+    const url = "https://api.open-meteo.com/v1/elevation?latitude=" + lat.toFixed(5) + "&longitude=" + lon.toFixed(5);
+    return fetch(url).then((r) => r.json().then((js) => ({ ok: r.ok, js }))).then(({ ok, js }) => {
+      const h = ok && js && Array.isArray(js.elevation) ? js.elevation[0] : null;
+      if (h == null || !isFinite(h)) throw new Error((js && js.reason) || "no answer");
+      return h;
+    });
+  }
+  const DEM_CREDIT = `<a href="https://open-meteo.com/en/docs/elevation-api" target="_blank" rel="noopener">Open-Meteo</a>'s terrain model
+    (Copernicus DEM GLO-90, © DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH 2014–2018, provided under COPERNICUS by the European Union and ESA; all rights reserved)`;
+  // a custom site without a height: ask for the terrain's, then redraw with it
+  function fillHeight(lat, lon, done) {
+    elevation(lat, lon).then((h) => {
+      if (Math.abs(+$("lat").value - lat) > 1e-6 || Math.abs(+$("lon").value - lon) > 1e-6) return;   // moved on meanwhile
+      $("alt").value = Math.round(h);
+      $("alt").dispatchEvent(new Event("change"));
+      done(Math.round(h), null);
+    }).catch((e) => done(null, e));
   }
 
   /* ---- called by the page after each redraw -------------------------------------- */
@@ -259,6 +398,7 @@
     drawMap();
     wxUpdate();
   }
+  window.addEventListener("resize", () => { if (st.S && $("wxBox").open) { const h = st.wx.get(wxKey(st.S)); if (h) wxShow(h, st.S); } });   // (a new width: rebuilt)
 
   /* ---- wiring ------------------------------------------------------------------------ */
   function init() {
@@ -275,12 +415,10 @@
     $("siteHits").addEventListener("mousedown", (e) => { const b = e.target.closest(".site-hit"); if (b) { e.preventDefault(); takeHit(+b.dataset.i); } });
     f.addEventListener("blur", () => setTimeout(() => { $("siteHits").hidden = true; f.setAttribute("aria-expanded", "false"); }, 150));
     $("siteLoc").addEventListener("click", locate);
-    $("siteMapBtn").addEventListener("click", () => {
-      const open = $("siteMap").hidden;
-      $("siteMap").hidden = !open; $("siteMapBtn").setAttribute("aria-expanded", String(open));
-      $("siteMapBtn").classList.toggle("on", open);
-      if (open) { buildMap(); drawMap(); }
-    });
+    $("siteMapBtn").addEventListener("click", () => mapShow($("siteMap").hidden));
+    // the map is open while no observatory is chosen, and folds away once one is (the Map button opens it again)
+    $("scope").addEventListener("change", () => { if ($("scope").value !== "custom") mapShow(false); });
+    if ($("scope").value === "") mapShow(true);
     $("mapAsk").href = askUrl("", null, null);
     $("mapIn").addEventListener("click", () => zoomAt(1 / 1.6));
     $("mapOut").addEventListener("click", () => zoomAt(1.6));
@@ -315,7 +453,12 @@
       const [mx, my] = toMap(e);
       popAt(e, -my / 10, mx / 10);
     });
-    $("wxBox").addEventListener("toggle", () => { if ($("wxBox").open) wxUpdate(); });
+    try { if (localStorage.getItem(WX_OPEN) === "0") $("wxBox").open = false; } catch (e) { /* none kept */ }
+    $("wxBox").addEventListener("toggle", () => {
+      try { localStorage.setItem(WX_OPEN, $("wxBox").open ? "1" : "0"); } catch (e) { /* this visit only */ }
+      if ($("wxBox").open) { st.stripKey = ""; wxUpdate(); } });
+    $("wxBody").addEventListener("mousemove", wxHover);
+    $("wxBody").addEventListener("mouseleave", () => { const t = $("wxTip"), c = $("wxCol"); if (t) t.style.display = "none"; if (c) c.style.display = "none"; });
     window.addEventListener("resize", drawMap);
   }
   window.SiteTools = { update, nearest, km, search };
