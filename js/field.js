@@ -2277,10 +2277,11 @@ ${res.join("\n")}
       fovPanel();
       return;
     }
+    el("fDvRow").hidden = false; el("fMaxRow").hidden = false;   // hidden by the mosaic: back for any field
     if (s4) setTab(st.tab, true);
     else {                               // basic mode only: the dV window, the limit and the filters stay
       el("fIntroBasic").hidden = true; el("fAdvPane").hidden = true;
-      el("fBasicFilt").hidden = false; el("fDvRow").hidden = false; el("fMaxRow").hidden = false;
+      el("fBasicFilt").hidden = false;
     }
     el("fGo").textContent = goLabel();
     el("fCardTitle").firstChild.nodeValue = s4 ? "Comparison field" : "Field";

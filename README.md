@@ -11,6 +11,15 @@ A telescope visibility and pointing calculator, made for SPARC4 on the OPD 1.6 m
 
 By Cleber Silva · UFC/MALTED
 
+## Scope
+
+SkyBound plans observations for one site and one night at a time. It answers four questions: when a target is up and the sky dark enough, whether the mount can point there, where to put the field so that it holds good comparison stars, and how to tile a mosaic.
+
+- **Any site, any telescope, through its own files.** The pointing limits come only from the table you load for your telescope, and other instruments from their FoV files. The answers are only as good as those files.
+- **SPARC4 on the OPD 1.6 m is built in.** Its field geometry, guider and noise model were measured on SPARC4 data, and the comparison-field scoring assumes its g, r, i and z bands.
+- **A planning aid, not a control system.** It never commands a telescope. The telescope's own control system and its operators have the final word on limits and safety.
+- **Not modelled yet:** mount-specific behaviour such as meridian flips, moving targets (Solar System objects), night scheduling across several targets, and noise models for instruments other than SPARC4.
+
 ## Use
 
 Open `index.html` in a browser, either from disk or from the GitHub Pages site. Its sky calculations run in the page, so it needs no installation and no network.
@@ -21,7 +30,7 @@ The page opens without a target: the plot shows the night and the Moon until you
    - **Several targets.** Every target you give joins the *Targets* list under the coordinates: a looked-up name keeps its name, coordinates typed by hand become *Target 1*, *Target 2*, … (once both RA and Dec are typed, or on Enter / *Compute*; until then *+ add these coordinates to the list*). Click a target to select it, × to remove it. The list is kept in this browser, with the selected target, so it is there on the next visit; *clear all* empties it. You can also select a target where you are working: by its name in the airmass plot's legend, or from the target list in the comparison field (above the controls, and in the summary bar once a field is shown).
    - **Target lists in files.** *save list* downloads the list as `skybound_targets.csv` (`name,ra,dec`, J2000, RA in hours). *Load a target list…* adds the targets of such a file: comma, tab or semicolon separated, with or without a header (`name`/`target`/`object`, `ra`/`ra_deg`, `dec`/`dec_deg`). RA is read in hours, or in degrees when the header says so or the value is over 24. A row with only a name is looked up like the name box; targets already in the list are not repeated. A file's own coordinates are used for the comparison field, not a lookup of its names.
    - The **selected** target is the one in the RA/Dec boxes: the status, timers, pointing bar and comparison field follow it. The airmass plot shows every target in its own colour, the selected one thicker.
-2. **Observatory & night.** Pick the telescope and the date; the arrows step through nights. The site coordinates, pointing-limit CSV and coordinate reduction are under *Site coordinates, pointing limits & coordinate reduction*. SkyBound has **no built-in pointing limits**: until you load your telescope's CSV, the pointing bar stays grey (*no limit data*) and nothing is called pointable. *Download template* gives the format with example rows (not a real telescope). The table you load is kept in this browser; *Remove* forgets it.
+2. **Observatory & night.** Pick the telescope and the date; the arrows step through nights. The site coordinates, pointing-limit CSV and coordinate reduction are under *Site coordinates, pointing limits & coordinate reduction*. SkyBound has **no built-in pointing limits**: until you load your telescope's CSV, the pointing bar stays grey (*no limit data*) and nothing is called pointable. *Download template* gives the format with example rows (not a real telescope). Numbers in the CSV use a dot for decimals, because commas separate the columns. A decimal comma typed into any number field of the page becomes a dot. The table you load is kept in this browser; *Remove* forgets it.
 3. **Status**, **Visibility** and the airmass plot follow below. The list of pointing windows is folded away: *Show list* opens it. The plot marks sunset and sunrise (solid) and dusk and dawn at the chosen darkness limit (dashed), with their times.
 4. **Field.** Choose the instrument first (*Instrument*, above the target list): SPARC4 is built in; any other comes from a file or the New FoV form (see [Instruments](#instruments-sparc4-and-any-other) below). For SPARC4, the comparison field:
    - **Target:** any target of the list, from the list above the controls or the one in the summary bar (the target's name there is a drop-down list); choosing one selects it on the whole page and computes its field. Fields already computed come back without asking the helper again.

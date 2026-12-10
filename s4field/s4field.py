@@ -36,7 +36,7 @@ By Cleber Silva · UFC/MALTED
 
 from __future__ import annotations
 
-__version__ = "0.18.0"
+__version__ = "0.18.1"
 
 import argparse
 import copy
@@ -2533,7 +2533,7 @@ def _read_cached(text, cache_dir, lite, need=0.0):
     rz.catalogue = (f"{csv_path}: {len(tab)} stars"
                     + (" (reduced, GAVO)" if lite else "")
                     + (f", radius {have:g} deg" if have != CONE_RADIUS else "")
-                    + f", downloaded {meta['downloaded'][:10]} (--refresh to download again)")
+                    + f", downloaded {meta['downloaded'][:10]}{REFRESH_HINT}")
     rz.radius_deg = have
     return tab, rz
 
@@ -2581,6 +2581,11 @@ def _download(text, rz, cache_dir, lite, radius=CONE_RADIUS):
                     + f", downloaded now from {where}")
     rz.radius_deg = radius
     return tab, rz
+
+
+# Said after a cached star list on the command line. The helper and the in-browser engine leave it
+# out: SkyBound has no control that downloads a list again, so the hint would lead nowhere there.
+REFRESH_HINT = " (--refresh to download again)"
 
 
 def obtain_field(text, cache_dir="cones", offline=False, refresh=False, source="auto",
@@ -3177,6 +3182,11 @@ class Api:
         return Resolution(q["target"], v[0], v[1], q.get("pos_source") or "position sent by SkyBound")
 
     def cone(self, q, geom=None):
+        tab, rz = self._cone(q, geom)
+        rz.catalogue = (rz.catalogue or "").replace(REFRESH_HINT, "")   # no such control in SkyBound
+        return tab, rz
+
+    def _cone(self, q, geom=None):
         src, text = q.get("source", self.source), q["target"]
         refresh, offline = q.get("refresh") == "1", q.get("offline") == "1"
         radius = geom.cone_radius() if geom else CONE_RADIUS

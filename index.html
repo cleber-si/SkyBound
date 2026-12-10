@@ -338,7 +338,7 @@
     <div class="sub">Where the mount can go — <em>anytime, anywhere</em>.</div>
   </div>
   <div class="hdr-right">
-    <div class="ver">v1.3.0</div>
+    <div class="ver">v1.3.1</div>
     <div class="sig">By <strong>Cleber Silva</strong> · UFC/MALTED · <a href="https://github.com/cleber-si/skybound" target="_blank" rel="noopener">source</a></div>
   </div>
 </header>
@@ -360,11 +360,11 @@
         <div class="grid g-target" style="margin-top:10px">
           <label>Right ascension (J2000)
             <span class="hint"><code>18 11 58.10</code> · <code>18:11:58</code> · <code>18.199</code> h</span>
-            <input type="text" id="ra" placeholder="hh mm ss.s" autocomplete="off">
+            <input type="text" id="ra" data-decimal placeholder="hh mm ss.s" autocomplete="off">
           </label>
           <label>Declination (J2000)
             <span class="hint"><code>-14 56 08.99</code> · <code>-14:56:09</code> · <code>-14.936</code>°</span>
-            <input type="text" id="dec" placeholder="±dd mm ss" autocomplete="off">
+            <input type="text" id="dec" data-decimal placeholder="±dd mm ss" autocomplete="off">
           </label>
         </div>
         <div class="prec-box" id="precBox" style="margin-top:8px"></div>
@@ -445,7 +445,7 @@
         template (its rows are an example, not a real telescope), enter <b>your</b> zenith-angle limits per azimuth sector,
         and load it here. This browser remembers the table you load.
         Columns: <code>azimute_from, azimute_to, zenit_angle_max, zenit_angle_security, zenit_angle_free</code> (degrees,
-        zenith angle zero at the zenith); set the azimuth convention above to match your CSV. Sectors left at ZA ≥ 85°
+        zenith angle zero at the zenith; a dot for decimals); set the azimuth convention above to match your CSV. Sectors left at ZA ≥ 85°
         are treated as <b>unmeasured</b> — the tool will report “no limit data” there rather than a false limit.
       </div>
     </details>
@@ -740,6 +740,17 @@
      the browser kept from an older one: change it with the header's version -->
 <script>
 "use strict";
+/* Numbers use the dot: a decimal comma typed or pasted into a number field (or RA/Dec) becomes a dot.
+   Without this, Chrome silently drops the comma: "-22,5" would be read as -225. */
+document.addEventListener("beforeinput", e => {
+  const t = e.target;
+  if (!(t instanceof HTMLInputElement) || !(t.type === "number" || "decimal" in t.dataset)) return;
+  if (e.inputType !== "insertText" && e.inputType !== "insertFromPaste") return;
+  const txt = e.data ?? (e.dataTransfer ? e.dataTransfer.getData("text/plain") : null);
+  if (!txt || !txt.includes(",")) return;
+  e.preventDefault();
+  document.execCommand("insertText", false, txt.replace(/,/g, "."));
+}, true);
 const D2R=Math.PI/180, R2D=180/Math.PI;
 const norm360 = x => ((x % 360) + 360) % 360;
 const FF = getComputedStyle(document.body).fontFamily;
@@ -1474,10 +1485,10 @@ tgtRestore();                          // first: a redraw stores the list, so it
 try{ const v=JSON.parse(localStorage.getItem(LIM_STORE)||"null"); if(v&&v.text) setCSV(v.text,v.label||"your limits",true); }catch(e){ /* none kept */ }
 render();
 </script>
-<script src="js/lookup.js?v=1.3.0"></script>
-<script src="js/fov.js?v=1.3.0"></script>
-<script src="js/hips.js?v=1.3.0"></script>
-<script src="js/engine.js?v=1.3.0"></script>
-<script src="js/field.js?v=1.3.0"></script>
+<script src="js/lookup.js?v=1.3.1"></script>
+<script src="js/fov.js?v=1.3.1"></script>
+<script src="js/hips.js?v=1.3.1"></script>
+<script src="js/engine.js?v=1.3.1"></script>
+<script src="js/field.js?v=1.3.1"></script>
 </body>
 </html>

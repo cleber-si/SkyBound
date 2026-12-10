@@ -838,6 +838,19 @@ class TestSources(unittest.TestCase):
         with self.assertRaises(ValueError):
             F.Api.known_position({"target": "x", "pos": "400,0"})
 
+    def test_refresh_hint_only_on_the_command_line(self):
+        # a cached list says "--refresh to download again" on the command line, not in SkyBound
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            with mock.patch.object(F, "resolve_target", return_value=self.RZ), \
+                    mock.patch.object(F, "gaia_tap", return_value=self.FULL):
+                F.obtain_field("AU Mic", d)                          # download, then cached
+                tab, rz = F.obtain_field("AU Mic", d)
+                self.assertIn("--refresh", rz.catalogue)
+                tab, rz = F.Api(d, "auto", background="queue").cone({"target": "AU Mic"})
+                self.assertIn("downloaded", rz.catalogue)
+                self.assertNotIn("--refresh", rz.catalogue)
+
     def test_an_esa_error_answer_does_not_skip_it(self):
         import tempfile
         F._ESA_DOWN_UNTIL = 0.0
@@ -1032,7 +1045,7 @@ class TestServe(unittest.TestCase):
         self.assertIn(b"SkyBound", body)
         code, ctype, _ = self.raw("/js/field.js")
         self.assertEqual((code, ctype.split(";")[0]), (200, "text/javascript"))
-        self.assertEqual(self.raw("/js/field.js?v=1.3.0")[0], 200)          # the page asks with ?v=
+        self.assertEqual(self.raw("/js/field.js?v=1.3.1")[0], 200)          # the page asks with ?v=
         # nothing outside the folder, no hidden files, no unknown types
         for bad in ("/../../etc/passwd", "/%2e%2e/%2e%2e/etc/passwd", "/.git/config", "/s4field/s4field.pyc"):
             self.assertEqual(self.raw(bad)[0], 404, bad)
