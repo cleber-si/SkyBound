@@ -355,9 +355,9 @@
     <div class="sub">Where the mount can go — <em>anytime, anywhere</em>.</div>
   </div>
   <div class="hdr-right">
-    <div class="ver">v1.4.0</div>
+    <div class="ver">v1.4.1</div>
     <button class="night-btn" id="nightBtn" type="button" aria-pressed="false"
-            title="Night vision: the whole page in dim red, to keep your eyes adapted to the dark">Night vision</button>
+            title="Night vision: the whole page in dim red, to keep your eyes adapted to the dark. Works best in full screen (F11 on most computers), so the browser bars and other windows add no light">Night vision</button>
     <div class="sig">By <strong>Cleber Silva</strong> · UFC/MALTED · <a href="https://github.com/cleber-si/skybound" target="_blank" rel="noopener">source</a></div>
   </div>
 </header>
@@ -955,7 +955,7 @@ function parseLimits(text){
   points.sort((a,b)=>a.az-b.az);
   return {kind, rows:kind==="points"?points:kind==="sectors"?sectors:[], skipped}; }
 const hasTable=()=>SECTORS.length>0||POINTS.length>0;
-const altOn=()=>ALTLIM.lo>0||ALTLIM.hi<90;
+const altOn=()=>!hasTable()&&(ALTLIM.lo>0||ALTLIM.hi<90);   // a loaded table replaces them
 // the simple format's limit at azimuth az: linear between the neighbouring points, round through North
 function interpZ(az,P=POINTS){ const n=P.length; if(n===1) return P[0].zmax;
   const j=P.findIndex(p=>p.az>az), a=j<=0?P[n-1]:P[j-1], b=j<=0?P[0]:P[j];
@@ -1477,15 +1477,15 @@ function applyScope(){ const v=$("scope").value; if(v==="custom") return;
   const s=SITES[+v]; $("lat").value=s[2]; $("lon").value=s[3]; $("alt").value=s[4]; siteTZ=s[5]; render(); }
 const LIM_STORE="skybound.limits.v1";
 function limLabel(label,skipped){ const tag=POINTS.length?label+" · "+POINTS.length+" azimuths, interpolated":label;
-  $("csvName").textContent=tag; $("limName").textContent=tag; $("csvReset").hidden=!hasTable();
+  $("csvName").textContent=tag; $("limName").textContent=tag; $("csvReset").hidden=!hasTable(); $("altRow").hidden=hasTable();
   const m=$("limMsg"), notes=[];
   if(POINTS.length) notes.push("<b>Simple table:</b> one limit per listed azimuth, with no security zone. Between the listed azimuths the limit is "
     +"<b>interpolated</b> linearly, so check it where the horizon changes quickly, and add azimuths there.");
-  if(skipped) notes.push(skipped+" line"+(skipped>1?"s":"")+" of the file could not be read and "+(skipped>1?"were":"was")+" skipped (see the README in <i>Download template</i>).");
+  if(skipped) notes.push(skipped+" line"+(skipped>1?"s":"")+" of the file could not be read and "+(skipped>1?"were":"was")+" skipped (see the README in <i>Download templates</i>).");
   m.innerHTML=notes.join(" "); m.hidden=!notes.length; }
 function setCSV(text,label,quiet){ const r=parseLimits(text);
   if(!r.rows.length){ if(!quiet) alert("No usable rows found in that CSV. A limits table has 5 columns (sectors) or 2 (azimuth and zenith angle), "
-    +"with a dot for decimals: see the README in Download template."); return false; }
+    +"with a dot for decimals: see the README in Download templates."); return false; }
   SECTORS=r.kind==="sectors"?r.rows:[]; POINTS=r.kind==="points"?r.rows:[]; limLabel(label,r.skipped);
   if(!quiet) try{ localStorage.setItem(LIM_STORE,JSON.stringify({text,label})); }catch(e){ /* this visit only */ }
   render(); return true; }
@@ -1584,7 +1584,8 @@ Altitude limits
 ---------------
 SkyBound also has an altitude slider (Observatory & night). It sets the same lowest
 and highest altitude for every azimuth. With no table loaded it sets the limits on its
-own; with a table, both apply and the stricter one decides.
+own. While a table is loaded the slider is hidden and the table alone decides; remove
+the table and the slider comes back with its last setting.
 `;
 // a ZIP of text files, stored without compression (no library needed)
 function makeZip(files){
@@ -1667,10 +1668,10 @@ $("nightBtn").addEventListener("click",()=>{ setNight(!document.documentElement.
 try{ if(localStorage.getItem(NIGHT_STORE)==="1") setNight(true); }catch(e){ /* none kept */ }
 render();
 </script>
-<script src="js/lookup.js?v=1.4.0"></script>
-<script src="js/fov.js?v=1.4.0"></script>
-<script src="js/hips.js?v=1.4.0"></script>
-<script src="js/engine.js?v=1.4.0"></script>
-<script src="js/field.js?v=1.4.0"></script>
+<script src="js/lookup.js?v=1.4.1"></script>
+<script src="js/fov.js?v=1.4.1"></script>
+<script src="js/hips.js?v=1.4.1"></script>
+<script src="js/engine.js?v=1.4.1"></script>
+<script src="js/field.js?v=1.4.1"></script>
 </body>
 </html>
