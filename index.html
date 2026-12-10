@@ -240,6 +240,17 @@
   .cam-help{grid-column:1/-1;font-size:12px;color:var(--grey)}
   .cam-chk{flex-direction:row;align-items:center;gap:6px}
   .cam-wide{grid-column:1/-1}
+  /* kept in this browser */
+  .kept-intro{font-size:12.5px;color:var(--grey);line-height:1.5;margin:0 0 8px}
+  table.kept{width:100%;border-collapse:collapse;font-size:12.5px}
+  table.kept th{text-align:left;font-weight:600;color:var(--grey);font-size:11.5px;padding:4px 8px;border-bottom:1px solid var(--line)}
+  table.kept td{padding:5px 8px;border-bottom:1px solid #eef1f6;vertical-align:top}
+  table.kept td:first-child,table.kept th:first-child{width:26px}
+  table.kept .num{text-align:right;font-family:var(--mono);white-space:nowrap}
+  table.kept tr.empty td{color:var(--grey-2)}
+  .kept-erase.arm{background:var(--red);border-color:var(--red);color:#fff}
+  .kept-imp{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-top:8px;padding:8px 10px;border:1px solid var(--gold);border-radius:9px;background:#fffbeb;font-size:12.5px}
+  #keptMsg.ok{color:var(--green,#1f9d63)} #keptMsg.bad{color:var(--red)}
   .cam-fit{border:1px dashed var(--line);border-radius:9px;padding:8px 10px;font-size:12.5px}
   .cam-fit.drop{border-color:var(--gold);background:#fffbeb}
   .cam-fit-row{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin-top:6px}
@@ -581,7 +592,7 @@
     <div class="sub">Where the mount can go — <em>anytime, anywhere</em>.</div>
   </div>
   <div class="hdr-right">
-    <div class="ver">v1.12.0</div>
+    <div class="ver">v1.13.0</div>
     <div class="sig">By <strong>Cleber Silva</strong> · UFC/MALTED · <a href="https://github.com/cleber-si/skybound" target="_blank" rel="noopener">source</a></div>
   </div>
 </header>
@@ -1101,6 +1112,31 @@
     </div>
   </section>
 
+  <section class="card" id="keptCard">
+    <h2>Kept in this browser</h2>
+    <p class="kept-intro">SkyBound keeps your choices in this browser only: nothing is sent anywhere. Erase what you no longer need (after a long
+      observing run, say), or save it to a file to bring it to another computer or browser, or to keep a copy before erasing.</p>
+    <div class="tbl-wrap"><table class="kept" id="keptTab">
+      <thead><tr><th></th><th>What</th><th>Kept now</th><th class="num">Size</th></tr></thead>
+      <tbody id="keptRows"></tbody></table></div>
+    <div class="fld-bar">
+      <button class="btn-ghost btn-sm" id="keptAll" type="button">all</button>
+      <button class="btn-ghost btn-sm" id="keptNone" type="button">none</button>
+      <button class="btn-ghost btn-sm kept-erase" id="keptErase" type="button" disabled>Erase the selected</button>
+      <button class="btn-ghost btn-sm" id="keptExport" type="button" disabled title="the selected groups, as one JSON file (star lists are not included)">Save to a file</button>
+      <button class="btn-ghost btn-sm" id="keptImport" type="button" title="a file saved here, from this browser or another">Import…</button>
+      <input type="file" id="keptFile" accept=".json,application/json" hidden>
+      <button class="btn-ghost btn-sm" id="keptRefresh" type="button" title="count again">↻</button>
+      <span class="note" id="keptMsg"></span>
+    </div>
+    <div class="kept-imp" id="keptImp" hidden><span id="keptImpText"></span>
+      <span class="kept-imp-btns"><button class="btn-primary btn-sm" id="keptImpGo" type="button">Import and reload</button>
+      <button class="btn-ghost btn-sm" id="keptImpNo" type="button">Cancel</button></span></div>
+    <p class="kept-intro hint">Erasing reloads the page; what was erased starts as on a first visit. The local s4field helper keeps its own star
+      lists on your computer (its <code>cones</code> folder), which the page can't reach; Python and numpy for the in-browser s4field stay in the
+      browser's own cache.</p>
+  </section>
+
   <section class="card">
     <h2>Assumptions</h2>
     <div class="notes">
@@ -1130,7 +1166,7 @@
 
 <!-- each file is asked for with ?v=<version>, so a new version never mixes with files
      the browser kept from an older one: change it with the header's version -->
-<script src="js/sites.js?v=1.12.0"></script>
+<script src="js/sites.js?v=1.13.0"></script>
 <script>
 "use strict";
 /* Numbers use the dot: a decimal comma typed or pasted into a number field (or RA/Dec) becomes a dot.
@@ -2018,6 +2054,7 @@ function siteRestore(){
   try{ o=JSON.parse(localStorage.getItem(SITE_STORE)||"null");
     for(let k=0;k<localStorage.length;k++) if(/^skybound\./.test(localStorage.key(k))) seen=true; }catch(e){ o=null; }
   const take=i=>{ const s=SITES[i]; $("scope").value=String(i); $("lat").value=s[2]; $("lon").value=s[3]; $("alt").value=s[4]; siteZone=s[5]; };
+  if(o&&o.none) return;                // erased under "Kept in this browser": a first visit again
   if(o&&o.custom&&isFinite(o.lat)&&isFinite(o.lon)){
     $("lat").value=o.lat; $("lon").value=o.lon; if(isFinite(o.alt)) $("alt").value=o.alt; if(o.zone) siteZone=o.zone;
     $("scope").value="custom"; return; }
@@ -2250,14 +2287,15 @@ miniShow();
 newHint();
 render();
 </script>
-<script src="js/lookup.js?v=1.12.0"></script>
-<script src="js/fov.js?v=1.12.0"></script>
-<script src="js/hips.js?v=1.12.0"></script>
-<script src="js/engine.js?v=1.12.0"></script>
-<script src="js/field.js?v=1.12.0"></script>
-<script src="js/worldmap.js?v=1.12.0"></script>
-<script src="js/site.js?v=1.12.0"></script>
-<script src="js/camfit.js?v=1.12.0"></script>
-<script src="js/sky.js?v=1.12.0"></script>
+<script src="js/lookup.js?v=1.13.0"></script>
+<script src="js/fov.js?v=1.13.0"></script>
+<script src="js/hips.js?v=1.13.0"></script>
+<script src="js/engine.js?v=1.13.0"></script>
+<script src="js/field.js?v=1.13.0"></script>
+<script src="js/worldmap.js?v=1.13.0"></script>
+<script src="js/site.js?v=1.13.0"></script>
+<script src="js/kept.js?v=1.13.0"></script>
+<script src="js/camfit.js?v=1.13.0"></script>
+<script src="js/sky.js?v=1.13.0"></script>
 </body>
 </html>

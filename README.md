@@ -130,6 +130,14 @@ The field card works for any instrument. Choose it under *Instrument*. The choic
   - **Anything else** (the table from *Copy table*, a list of tile centres with or without names, RA in hours or degrees, DS9 regions or an Aladin FoV from another tool): the tiles stay where the file puts them. Each is drawn as a rectangle whose size (the file's shapes, else this instrument's science area) and PA you can set; the **overlap follows** from the positions and that size, East–West and North–South. If the centres form a regular grid, SkyBound finds its columns, rows, PA and step; if not, the mosaic is still accepted, with a warning, and each tile stays where it is (the table becomes a list). DS9 regions and Aladin FoVs from other tools give their shapes' centres, which are the tile centres used.
   - *regular grid* forgets the imported positions and goes back to this instrument's own tiling.
 
+### Kept in this browser
+
+Everything SkyBound remembers stays in this browser: nothing is sent anywhere. The section *Kept in this browser* (before *Assumptions*) lists it in groups, with what each holds and its size: the observatory and pointing limits, the target list, names already looked up, the in-browser s4field's star lists, the comparison-field settings, the instruments you added, mosaics, all-sky cameras, and display choices. Any SkyBound data no group names is listed as *Other*.
+
+- **Erase the selected** (a second click confirms) removes those groups and reloads the page; what was erased starts as on a first visit (with no observatory, the map waits for one). Handy after a long observing run.
+- **Save to a file** writes the selected groups to one JSON file (`skybound_settings_<date>.json`); the star lists are left out, since they are downloaded again when needed. **Import…** reads such a file, says what it holds, and on *Import and reload* replaces those groups in this browser, leaving the others as they are. Use it to move your setup to another computer or browser, or to keep a copy before erasing.
+- The local s4field helper's star lists live in its `cones` folder on your computer, which the page can't reach.
+
 ### The s4field helper
 
 The comparison field needs *s4field*, a Python script in this repository, running on your computer: web pages are not allowed to query the Exoplanet Archive or the Gaia archive themselves. Name lookup uses it too when it runs, but has fallbacks.
@@ -189,6 +197,7 @@ The message under the name box says which source answered. `tools/lookup_test.ht
 | `js/worldmap.js` | Land outlines for the map (Natural Earth 1:110m, public domain) |
 | `js/borders.js` | Country and state borders for the map (Natural Earth, public domain; built by `tools/build_borders.py`), loaded when the map opens |
 | `js/sky.js` | The sky view: the whole sky at one time (targets, tracks, Moon phase, pointing limits), its time bar, and an all-sky camera's image lined up under it |
+| `js/kept.js` | *Kept in this browser*: what the browser keeps, erasing it, saving it to a file and importing it back |
 | `js/camfit.js` | Lines an all-sky camera's image up from one of its frames: finds the stars and fits the zenith, horizon radius, turn, mirror and lens |
 | `js/hips.js` | Sky images behind the field (DSS2, 2MASS, AllWISE, …) drawn from HiPS tiles |
 | `js/fov.js` | Instrument fields of view: built-in SPARC4, the Aladin FoV parser, roles, per-instrument settings, the New FoV builder, mosaic tiling, the browser's FoV library |
