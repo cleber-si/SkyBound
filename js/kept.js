@@ -21,7 +21,7 @@
     { id: "mosaics", name: "Mosaics", keys: ["skybound.mosaics.v1"] },
     { id: "cams", name: "All-sky cameras", keys: ["skybound.cam.v1"] },
     { id: "display", name: "Display choices and small caches", keys: ["skybound.night.v1", "skybound.side.v1", "skybound.shade.v1", "skybound.vis.v1",
-      "skybound.skysync.v1", "skybound.wxopen.v1", "skybound.newpin.v1", "skybound.hips.v2"] },
+      "skybound.skysync.v1", "skybound.wxopen.v1", "skybound.wxlayers.v1", "skybound.fold.v1", "skybound.newpin.v1", "skybound.hips.v2"] },
   ];
   const known = new Set(GROUPS.flatMap((g) => g.keys));
   const ls = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };

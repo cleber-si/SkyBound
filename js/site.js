@@ -219,7 +219,14 @@
 
   /* ---- the weather (Open-Meteo), noon to noon like the plot ----------------------------- */
   const WX_VARS = ["cloud_cover", "cloud_cover_low", "cloud_cover_mid", "cloud_cover_high", "precipitation_probability", "relative_humidity_2m", "wind_speed_10m", "temperature_2m"];
-  const WX_OPEN = "skybound.wxopen.v1";
+  const WX_OPEN = "skybound.wxopen.v1", WX_LAYERS = "skybound.wxlayers.v1";
+  // the clouds by height (low, mid, high): folded under "clouds" unless opened (kept in this browser)
+  const layersOn = () => { try { return localStorage.getItem(WX_LAYERS) === "1"; } catch (e) { return false; } };
+  function layersSet(on) {
+    try { localStorage.setItem(WX_LAYERS, on ? "1" : "0"); } catch (e) { /* this visit only */ }
+    const s = $("wxStrip"), b = $("wxLayers"); if (s) s.classList.toggle("layers", on);
+    if (b) { b.textContent = on ? "▾" : "▸"; b.setAttribute("aria-expanded", String(on)); }
+  }
   const ymd = (ms) => new Date(ms).toISOString().slice(0, 10);
   const wxKey = (S) => `${(+S.lat).toFixed(3)},${(+S.lon).toFixed(3)},${ymd(S.cw.base)},${ymd(S.cw.end)}`;
   // colour scales: [value, [r, g, b]] stops, interpolated. Dark blue is what an observer wants.
@@ -293,7 +300,7 @@
     st.stripKey = sk;
     const span = S.cw.end - S.cw.base, pct = (ms) => Math.max(0, Math.min(100, (ms - S.cw.base) / span * 100));
     const cellW = ($("wxBody").clientWidth - 84) / (span / 3600000), nums = cellW >= 24;
-    const row = (lab, name, sc, fmt, sub) => `<div class="wx-row"><span class="wx-lab${sub ? " sub" : ""}">${lab}</span><div class="wx-bar">`
+    const row = (lab, name, sc, fmt, sub) => `<div class="wx-row${sub ? " wx-layer" : ""}"><span class="wx-lab${sub ? " sub" : ""}">${lab}</span><div class="wx-bar">`
       + hrs.map((o) => {
         const x = o[name], c = colour(sc, x), l = pct(o.ms), w = pct(o.ms + 3600000) - l;
         if (w <= 0) return "";
@@ -317,10 +324,10 @@
     }
     const lat = rec.js.latitude, lon = rec.js.longitude, el = rec.js.elevation;
     const key = (lab, sc, a, b) => `<span>${lab} <span>${a}</span><b style="background:${gradient(sc)}"></b><span>${b}</span></span>`;
-    $("wxBody").innerHTML = `<div class="wx-strip" id="wxStrip">
+    $("wxBody").innerHTML = `<div class="wx-strip${layersOn() ? " layers" : ""}" id="wxStrip">
       <div class="wx-axis">${ax}</div>
       <div class="wx-row"><span class="wx-lab">sky</span><div class="wx-bar" style="background:linear-gradient(90deg,${stops.join(",")})"></div></div>
-      ${row("clouds", "cloud_cover", "cloud")}
+      ${row(`<button type="button" class="wx-tog" id="wxLayers" aria-expanded="${layersOn()}" title="the clouds by height: low, mid, high">${layersOn() ? "▾" : "▸"}</button>clouds`, "cloud_cover", "cloud")}
       ${row("low", "cloud_cover_low", "cloud", null, true)}
       ${row("mid", "cloud_cover_mid", "cloud", null, true)}
       ${row("high", "cloud_cover_high", "cloud", null, true)}
@@ -458,6 +465,7 @@
       try { localStorage.setItem(WX_OPEN, $("wxBox").open ? "1" : "0"); } catch (e) { /* this visit only */ }
       if ($("wxBox").open) { st.stripKey = ""; wxUpdate(); } });
     $("wxBody").addEventListener("mousemove", wxHover);
+    $("wxBody").addEventListener("click", (e) => { if (e.target.closest("#wxLayers")) layersSet(!layersOn()); });
     $("wxBody").addEventListener("mouseleave", () => { const t = $("wxTip"), c = $("wxCol"); if (t) t.style.display = "none"; if (c) c.style.display = "none"; });
     window.addEventListener("resize", drawMap);
   }

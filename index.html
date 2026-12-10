@@ -193,6 +193,8 @@
   .wx-row{display:flex;align-items:stretch;height:19px;margin-top:2px}
   .wx-lab{flex:0 0 var(--labw);font-size:11.5px;font-weight:600;color:var(--grey);line-height:19px;white-space:nowrap;overflow:hidden}
   .wx-lab.sub{font-weight:500;padding-left:8px;color:var(--grey-2)}
+  .wx-strip:not(.layers) .wx-layer{display:none}
+  .wx-tog{font:inherit;font-size:11px;border:0;background:none;color:var(--grey);cursor:pointer;padding:0 4px 0 0;line-height:19px}
   .wx-bar{position:relative;flex:1;border-radius:4px;overflow:hidden;background:#eef2f7}
   .wx-bar i{position:absolute;top:0;bottom:0;font-style:normal;font-family:var(--mono);font-size:10px;line-height:19px;text-align:center;overflow:hidden;
             box-shadow:inset -1px 0 rgba(255,255,255,.28);color:#0f172a}
@@ -284,7 +286,12 @@
   .card{background:var(--card);border:1px solid var(--line);border-radius:12px;
         padding:16px 18px;margin-bottom:16px;box-shadow:0 1px 2px rgba(11,26,46,.04)}
   .card > h2{margin:0 0 14px;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--grey)}
-  .card-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
+  .card-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;gap:8px}
+  /* a card folded to its title (Hide / Show), kept in this browser */
+  .card.folded>:not(.card-head){display:none!important}
+  .card.folded>.card-head{margin-bottom:0}
+  .card.folded .vis-btns>:not(.fold-btn){display:none!important}
+  .fold-btn{flex:0 0 auto}
   .card-head h2{margin:0;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--grey)}
   .card-head h2 .vis-date{text-transform:none;letter-spacing:0;color:var(--grey-2);font-weight:500;margin-left:8px;font-size:12px}
 
@@ -592,7 +599,7 @@
     <div class="sub">Where the mount can go — <em>anytime, anywhere</em>.</div>
   </div>
   <div class="hdr-right">
-    <div class="ver">v1.13.0</div>
+    <div class="ver">v1.14.0</div>
     <div class="sig">By <strong>Cleber Silva</strong> · UFC/MALTED · <a href="https://github.com/cleber-si/skybound" target="_blank" rel="noopener">source</a></div>
   </div>
 </header>
@@ -1137,7 +1144,7 @@
       browser's own cache.</p>
   </section>
 
-  <section class="card">
+  <section class="card" id="assumCard">
     <h2>Assumptions</h2>
     <div class="notes">
       <b>Limits are yours to supply.</b> SkyBound computes the sky for any site; the pointing limits live entirely in the
@@ -1166,7 +1173,7 @@
 
 <!-- each file is asked for with ?v=<version>, so a new version never mixes with files
      the browser kept from an older one: change it with the header's version -->
-<script src="js/sites.js?v=1.13.0"></script>
+<script src="js/sites.js?v=1.14.0"></script>
 <script>
 "use strict";
 /* Numbers use the dot: a decimal comma typed or pasted into a number field (or RA/Dec) becomes a dot.
@@ -2239,7 +2246,7 @@ $("darkLimit").addEventListener("change",()=>{ DARK=parseFloat($("darkLimit").va
 $("shadeBtn").addEventListener("click",()=>{ setShade(!SHADE); render(); });
 $("sideFold").addEventListener("click",()=>{ setFold(true); render(); });
 $("sideRail").addEventListener("click",()=>{ setFold(false); render(); });
-$("remLink").addEventListener("click",e=>{ e.preventDefault(); $("obsCard").scrollIntoView({behavior:"smooth",block:"start"}); });
+$("remLink").addEventListener("click",e=>{ e.preventDefault(); unfoldCard("obsCard"); $("obsCard").scrollIntoView({behavior:"smooth",block:"start"}); });
 $("prevMon").addEventListener("click",()=>shiftWhen(0,-1));
 $("prevDay").addEventListener("click",()=>shiftWhen(-1,0));
 $("nextDay").addEventListener("click",()=>shiftWhen(1,0));
@@ -2258,10 +2265,10 @@ $("csvReset").addEventListener("click",clearCSV);
 $("toggleWins").addEventListener("click",()=>{ const w=$("windows"); const hidden=w.style.display==="none";
   w.style.display=hidden?"":"none"; $("toggleWins").textContent=hidden?"Hide list":"Show list";
   $("toggleWins").setAttribute("aria-expanded",String(hidden)); });
-const openSite=e=>{ e.preventDefault(); const d=$("siteAdv"); d.open=true; d.scrollIntoView({behavior:"smooth",block:"start"}); };
+const openSite=e=>{ e.preventDefault(); unfoldCard("obsCard"); const d=$("siteAdv"); d.open=true; d.scrollIntoView({behavior:"smooth",block:"start"}); };
 $("openSite").addEventListener("click",openSite);
 $("summary").addEventListener("click",e=>{ if(e.target.closest(".lim-open")) openSite(e);
-  if(e.target.closest(".obs-go")){ e.preventDefault(); $("obsCard").scrollIntoView({behavior:"smooth",block:"start"}); $("siteFind").focus({preventScroll:true}); } });
+  if(e.target.closest(".obs-go")){ e.preventDefault(); unfoldCard("obsCard"); $("obsCard").scrollIntoView({behavior:"smooth",block:"start"}); $("siteFind").focus({preventScroll:true}); } });
 $("airmass").addEventListener("mousemove",onAmMove);
 $("airmass").addEventListener("mouseleave",hideTip);
 window.addEventListener("resize",()=>render());
@@ -2283,19 +2290,43 @@ document.querySelectorAll(".night-tg").forEach(b=>b.addEventListener("click",e=>
   setNight(!document.documentElement.classList.contains("night")); render(); }));
 try{ if(localStorage.getItem(NIGHT_STORE)==="1") setNight(true); }catch(e){ /* none kept */ }
 try{ setShade(localStorage.getItem(SHADE_STORE)!=="0"); setFold(localStorage.getItem(SIDE_STORE)==="folded"); NEWPIN=localStorage.getItem(PIN_STORE)==="1"; }catch(e){ setShade(true); }
+/* the main column's cards fold to their title with Hide (the comparison field has its own); kept in this browser.
+   "Kept in this browser" and "Assumptions" start folded. */
+const FOLD_STORE="skybound.fold.v1", FOLD_CARDS={obsCard:false,visCard:false,keptCard:true,assumCard:true};
+function foldGet(){ let v={}; try{ v=JSON.parse(localStorage.getItem(FOLD_STORE)||"{}")||{}; }catch(e){ v={}; } return Object.assign({},FOLD_CARDS,v); }
+function foldCard(id,on,keep){
+  const c=$(id); if(!c) return; c.classList.toggle("folded",on);
+  const b=c.querySelector(".fold-btn"); if(b){ b.textContent=on?"Show":"Hide"; b.setAttribute("aria-expanded",String(!on)); }
+  if(keep!==false){ const v=foldGet(); v[id]=on; try{ localStorage.setItem(FOLD_STORE,JSON.stringify(v)); }catch(e){ /* this visit only */ } }
+  // shown again: what was drawn while hidden takes its width again (plot, sky view, map, weather)
+  if(!on){ window.dispatchEvent(new Event("resize")); if(id==="keptCard"&&window.Kept) Kept.show(); }
+}
+function unfoldCard(id){ if($(id)&&$(id).classList.contains("folded")) foldCard(id,false); }
+(function(){
+  const v=foldGet();
+  for(const id of Object.keys(FOLD_CARDS)){
+    const c=$(id); if(!c) continue;
+    let head=c.querySelector(":scope>.card-head");
+    if(!head){ const h=c.querySelector(":scope>h2"); head=document.createElement("div"); head.className="card-head"; c.insertBefore(head,h); head.appendChild(h); }
+    const b=document.createElement("button"); b.type="button"; b.className="btn-ghost btn-sm fold-btn"; b.textContent="Hide";
+    b.addEventListener("click",()=>foldCard(id,!c.classList.contains("folded")));
+    const slot=head.querySelector(".vis-btns")||head; slot.appendChild(b);
+    foldCard(id,!!v[id]&&!(id==="obsCard"&&noSite()),false);     // no observatory yet: its card stays open
+  }
+})();
 miniShow();
 newHint();
 render();
 </script>
-<script src="js/lookup.js?v=1.13.0"></script>
-<script src="js/fov.js?v=1.13.0"></script>
-<script src="js/hips.js?v=1.13.0"></script>
-<script src="js/engine.js?v=1.13.0"></script>
-<script src="js/field.js?v=1.13.0"></script>
-<script src="js/worldmap.js?v=1.13.0"></script>
-<script src="js/site.js?v=1.13.0"></script>
-<script src="js/kept.js?v=1.13.0"></script>
-<script src="js/camfit.js?v=1.13.0"></script>
-<script src="js/sky.js?v=1.13.0"></script>
+<script src="js/lookup.js?v=1.14.0"></script>
+<script src="js/fov.js?v=1.14.0"></script>
+<script src="js/hips.js?v=1.14.0"></script>
+<script src="js/engine.js?v=1.14.0"></script>
+<script src="js/field.js?v=1.14.0"></script>
+<script src="js/worldmap.js?v=1.14.0"></script>
+<script src="js/site.js?v=1.14.0"></script>
+<script src="js/kept.js?v=1.14.0"></script>
+<script src="js/camfit.js?v=1.14.0"></script>
+<script src="js/sky.js?v=1.14.0"></script>
 </body>
 </html>
