@@ -38,9 +38,6 @@
   .hdr-right .sig strong{color:#dfe7f0}
   .hdr-right .sig a{color:#bcd0e6;text-decoration:none}
   .hdr-right .sig a:hover{text-decoration:underline}
-  .night-btn{align-self:flex-end;margin-top:4px;font:600 11.5px var(--sans);color:#dfe7f0;background:rgba(255,255,255,.08);
-             border:1px solid rgba(255,255,255,.25);border-radius:7px;padding:4px 10px;cursor:pointer}
-  .night-btn:hover{background:rgba(255,255,255,.16)}
   /* night vision: everything in dim red on black. The page's light areas are turned dark (invert); the parts
      that are already dark (sky view, plot, timers, dark cards) are turned back, so the night sky stays dark.
      A red layer on top keeps only the red channel. */
@@ -75,16 +72,32 @@
   .sbox h2{margin:0 0 10px;font-size:11.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--grey)}
   .sb-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
   .sb-head h2{margin:0}
+  .sb-btns{display:flex;gap:6px;align-items:center}
+  /* the date and time stay at the top of the sidebar, however it is scrolled */
+  .side-top{position:sticky;top:0;z-index:5;background:var(--paper);padding-bottom:12px;margin-bottom:-12px}
+  /* the New target form: opened with +, kept open with the pin */
+  .tl-new{font-weight:700;min-width:30px}
+  .tl-new[aria-expanded="true"]{background:#e9f1fb;border-color:#b9cde6}
+  .new-tgt{background:#f6f8fb;border:1px solid var(--line);border-radius:9px;padding:8px 10px 9px;margin-bottom:8px}
+  .nt-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+  .nt-cap{font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--grey);font-weight:600}
+  .nt-pin{border:1px solid transparent;background:none;color:var(--grey-2);border-radius:6px;padding:3px 5px;cursor:pointer;line-height:0}
+  .nt-pin svg{transform:rotate(45deg);transition:transform .15s}
+  .nt-pin:hover{color:var(--ink)}
+  .nt-pin.on{color:var(--ink);background:#fff;border-color:var(--line)} .nt-pin.on svg{transform:none}
+  .mb-night,.rail-night{font:600 13px var(--sans);line-height:1;border:1px solid var(--line);background:#fff;color:var(--grey);border-radius:7px;padding:3px 8px;cursor:pointer;flex:none}
+  .mb-night{margin-left:4px}
+  .mb-night:hover,.rail-night:hover{color:var(--ink);border-color:var(--grey-2)}
   .g-new{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:8px}
   .g-new input{font-family:var(--mono);font-size:13px}
   .new-hint{font-size:11.5px;color:var(--grey-2);margin-top:6px;line-height:1.4}
   .new-hint b{color:var(--grey);font-weight:600}
   #side .name-msg{min-height:0}
-  #side .name-msg:not(:empty){margin-top:6px}
+  #side .name-msg:not(:empty){margin:0 0 8px}
   /* the target list: the one place to choose a target */
   .tl-count{color:var(--grey-2);letter-spacing:.02em}
   .tl-filter{width:100%;margin-bottom:6px;font-size:13px}
-  .tlist{list-style:none;margin:0;padding:0;max-height:249px;overflow-y:auto;position:relative;border:1px solid var(--line);border-radius:9px;scrollbar-width:thin}
+  .tlist{list-style:none;margin:0;padding:0;max-height:98px;overflow-y:auto;position:relative;border:1px solid var(--line);border-radius:9px;scrollbar-width:thin}
   .tlist:empty{display:none}
   .trow{display:flex;align-items:center;min-height:31px;border-bottom:1px solid #eef1f6;background:#fff}
   .trow:last-child{border-bottom:0}
@@ -98,7 +111,8 @@
   .trow .tn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .trow.on .tsel{font-weight:650}
   .trow .tdot{width:9px;height:9px;border-radius:50%;flex:none}
-  .trow .tb{flex:none;border:0;background:none;color:var(--grey-2);cursor:pointer;padding:4px 6px;font-size:13px;line-height:1}
+  .trow .tb{flex:none;width:26px;text-align:center;border:0;background:none;color:var(--grey-2);cursor:pointer;padding:4px 0;font-size:13px;line-height:1}
+  .trow .tb-sp{cursor:default}
   .trow .tb:hover{color:var(--ink)} .trow .tb.tx{font-size:15px} .trow .tb.tx:hover{color:var(--red)}
   .trow .tren{flex:1;min-width:0;font:inherit;font-size:13px;padding:3px 6px;margin:2px 4px}
   .tl-foot{display:flex;flex-wrap:wrap;gap:2px 12px;margin-top:6px}
@@ -135,6 +149,9 @@
     main{display:contents}                 /* so the observatory card can come first, as on wide screens */
     #obsCard{order:-1}
     .side{position:static;max-height:none;overflow:visible;margin-bottom:16px}
+    .side-top{position:static;background:none;padding:0;margin:0}
+    #nightBtn{display:none}                /* the bar at the top has one */
+    html.night main>*{filter:grayscale(1) invert(1) brightness(.8)}   /* main has no box of its own here */
     .obs-rem{display:none}
     .side-body,.layout.folded .side-body{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:12px;align-items:start}
     .side-fold,.layout.folded .side-rail{display:none}
@@ -431,9 +448,7 @@
     <div class="sub">Where the mount can go — <em>anytime, anywhere</em>.</div>
   </div>
   <div class="hdr-right">
-    <div class="ver">v1.5.0</div>
-    <button class="night-btn" id="nightBtn" type="button" aria-pressed="false"
-            title="Night vision: the whole page in dim red, to keep your eyes adapted to the dark. Works best in full screen (F11 on most computers), so the browser bars and other windows add no light">Night vision</button>
+    <div class="ver">v1.6.0</div>
     <div class="sig">By <strong>Cleber Silva</strong> · UFC/MALTED · <a href="https://github.com/cleber-si/skybound" target="_blank" rel="noopener">source</a></div>
   </div>
 </header>
@@ -441,44 +456,23 @@
 <div class="mini-bar" id="miniBar" hidden aria-live="off">
   <i class="mb-dot" id="mbDot"></i><b id="mbName"></b>
   <span class="mb-pt b-none" id="mbPt">—</span><span class="mb-t" id="mbT"></span>
+  <button type="button" class="night-tg mb-night" aria-pressed="false" title="Night vision: the whole page in dim red, to keep your eyes adapted to the dark. Works best in full screen (F11 on most computers), so the browser bars and other windows add no light" aria-label="night vision">☾</button>
 </div>
 <div class="layout" id="layout">
 <aside class="side" id="side" aria-label="targets, date and status">
   <div class="side-rail" id="sideRail">
     <button type="button" class="side-unfold" id="sideUnfold" title="open the sidebar" aria-label="open the sidebar">&raquo;</button>
+    <button type="button" class="night-tg rail-night" aria-pressed="false" title="Night vision: the whole page in dim red, to keep your eyes adapted to the dark. Works best in full screen (F11 on most computers), so the browser bars and other windows add no light" aria-label="night vision">☾</button>
     <span class="rail-dot" id="railDot"></span><span class="rail-name" id="railName"></span>
   </div>
   <div class="side-body" id="sideBody">
-    <section class="sbox" id="newTgt">
-      <div class="sb-head"><h2>New target</h2>
-        <button type="button" class="side-fold" id="sideFold" title="fold the sidebar" aria-label="fold the sidebar">&laquo;</button></div>
-      <span class="name-row">
-        <input type="text" id="tName" placeholder="name: AU Mic, TOI-2631…" autocomplete="off" aria-label="target name">
-        <button class="btn-primary" id="tFind" type="button">Find</button>
-      </span>
-      <div class="grid g-new">
-        <input type="text" id="nRA" data-decimal placeholder="RA (J2000)" autocomplete="off" aria-label="right ascension, J2000"
-               title="RA (J2000): 18 11 58.10 · 18:11:58 · 18.199 h">
-        <input type="text" id="nDec" data-decimal placeholder="Dec (J2000)" autocomplete="off" aria-label="declination, J2000"
-               title="Dec (J2000): -14 56 08.99 · -14:56:09 · -14.936°">
-      </div>
-      <div class="new-hint" id="nHint"></div>
-      <div class="name-msg" id="tMsg"></div>
-      <input type="hidden" id="ra"><input type="hidden" id="dec">
-    </section>
-
-    <section class="sbox" id="tgtBox">
-      <div class="sb-head"><h2>Targets <span class="tl-count" id="tgtCount"></span></h2>
-        <button type="button" class="btn-ghost btn-sm" id="tgtSort" title="sort the list by name (numbers in order: TOI-2440 before TOI-10001); drag ⋮⋮ to reorder by hand">A–Z</button></div>
-      <input type="search" class="tl-filter" id="tgtFilter" placeholder="filter the list" aria-label="filter the target list" hidden>
-      <ul class="tlist" id="tgtList"></ul>
-      <div class="tl-foot" id="tgtFoot"></div>
-      <div class="prec-box" id="precBox"></div>
-      <input type="file" id="tgtFile" accept=".csv,.txt,.tsv,text/csv,text/plain" hidden>
-    </section>
-
+    <div class="side-top">
     <section class="sbox" id="dateBox">
-      <h2>Date &amp; time at the site</h2>
+      <div class="sb-head"><h2 title="local time at the observatory">Date &amp; time</h2>
+        <span class="sb-btns">
+          <button class="btn-ghost btn-sm night-tg" id="nightBtn" type="button" aria-pressed="false" title="Night vision: the whole page in dim red, to keep your eyes adapted to the dark. Works best in full screen (F11 on most computers), so the browser bars and other windows add no light">Night vision</button>
+          <button type="button" class="side-fold" id="sideFold" title="fold the sidebar" aria-label="fold the sidebar">&laquo;</button>
+        </span></div>
       <input type="datetime-local" id="when" step="1" aria-label="date and time at the site">
       <div class="date-nav">
         <button class="btn-ghost" id="prevMon" type="button" title="previous month">&laquo;</button>
@@ -487,6 +481,37 @@
         <button class="btn-ghost" id="nextDay" type="button" title="next night">&rsaquo;</button>
         <button class="btn-ghost" id="nextMon" type="button" title="next month">&raquo;</button>
       </div>
+    </section>
+    </div>
+
+    <section class="sbox" id="tgtBox">
+      <div class="sb-head"><h2>Targets <span class="tl-count" id="tgtCount"></span></h2>
+        <span class="sb-btns">
+          <button type="button" class="btn-ghost btn-sm" id="tgtSort" title="sort the list by name (numbers in order: TOI-2440 before TOI-10001); drag ⋮⋮ to reorder by hand">A–Z</button>
+          <button type="button" class="btn-ghost btn-sm tl-new" id="tgtNew" aria-expanded="false" aria-controls="newTgt" title="add a target">+</button>
+        </span></div>
+      <div class="new-tgt" id="newTgt">
+        <div class="nt-head"><span class="nt-cap">New target</span>
+          <button type="button" class="nt-pin" id="newPin" aria-pressed="false" title="keep this form open"><svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M10.2 1.5l4.3 4.3-1.4.6-2.6 2.6.3 3.1-1.3 1.3-2.7-2.7-3.6 3.6-.8-.8 3.6-3.6-2.7-2.7 1.3-1.3 3.1.3 2.6-2.6z" fill="currentColor"/></svg></button></div>
+        <span class="name-row">
+          <input type="text" id="tName" placeholder="name: AU Mic, TOI-2631…" autocomplete="off" aria-label="target name">
+          <button class="btn-primary" id="tFind" type="button">Find</button>
+        </span>
+        <div class="grid g-new">
+          <input type="text" id="nRA" data-decimal placeholder="RA (J2000)" autocomplete="off" aria-label="right ascension, J2000"
+                 title="RA (J2000): 18 11 58.10 · 18:11:58 · 18.199 h">
+          <input type="text" id="nDec" data-decimal placeholder="Dec (J2000)" autocomplete="off" aria-label="declination, J2000"
+                 title="Dec (J2000): -14 56 08.99 · -14:56:09 · -14.936°">
+        </div>
+        <div class="new-hint" id="nHint"></div>
+      </div>
+      <div class="name-msg" id="tMsg"></div>
+      <input type="hidden" id="ra"><input type="hidden" id="dec">
+      <input type="search" class="tl-filter" id="tgtFilter" placeholder="filter the list" aria-label="filter the target list" hidden>
+      <ul class="tlist" id="tgtList"></ul>
+      <div class="tl-foot" id="tgtFoot"></div>
+      <div class="prec-box" id="precBox"></div>
+      <input type="file" id="tgtFile" accept=".csv,.txt,.tsv,text/csv,text/plain" hidden>
     </section>
 
     <section class="sbox" id="statusBox">
@@ -1227,7 +1252,8 @@ function tgtUI(){                      // the list (the one target selector), th
     return '<li class="trow'+(on?' on':'')+'" data-i="'+i+'"'+(show?'':' hidden')+'>'
       +'<button type="button" class="grip" data-grip="'+i+'" title="drag to reorder (or the ↑ ↓ keys)" aria-label="move '+nm+'">⋮⋮</button>'
       +'<button type="button" class="tsel" data-use="'+i+'" title="select '+nm+'"'+(on?' aria-current="true"':'')+'><i class="tdot" style="background:'+t.col+'"></i><span class="tn">'+nm+'</span></button>'
-      +'<button type="button" class="tb" data-ren="'+i+'" title="rename" aria-label="rename '+nm+'">✎</button>'
+      +(canRename(t)?'<button type="button" class="tb" data-ren="'+i+'" title="rename" aria-label="rename '+nm+'">✎</button>'
+        :'<span class="tb tb-sp" title="a looked-up name: not renamed"></span>')
       +'<button type="button" class="tb tx" data-del="'+i+'" title="remove" aria-label="remove '+nm+'">×</button></li>'; }).join("");
   L.classList.toggle("filtering",!!fk);
   tgtStore();
@@ -1241,6 +1267,7 @@ function tgtUI(){                      // the list (the one target selector), th
     +'<button type="button" id="tgtLoad" title="add the targets of a CSV file: name,ra,dec per row, or a name per row">'+(n?"load list…":"Load a target list…")+'</button>'
     +(n>1?'<button type="button" id="tgtClear">clear all</button>':""));
   const t=tgtActive(); $("railName").textContent=t?t.name:"no target";
+  newShow();
   setHTML($("amTgtLegend"),n
     ?TARGETS.map((t,i)=>'<button type="button" class="leg-tgt'+(i===ACTIVE?" on":"")+'" data-use="'+i+'" title="select '+escH(t.name)+'"'
         +(i===ACTIVE?' aria-current="true"':'')+'><i class="dot" style="background:'+t.col+'"></i>'+escH(t.name)+'</button>').join("")
@@ -1256,7 +1283,7 @@ function tgtAddTyped(name,raT,decT){
     tMsgSet("bad","RA or Dec not understood: RA in hours (<code>18 11 58.1</code>, <code>18:11:58</code>, <code>18.199</code>) or degrees, Dec in degrees."); return false; }
   const ex=tgtFind(ra,dec);
   if(ex>=0){ tgtUse(ex); tgtFormClear();
-    tMsgSet("","These coordinates are already in the list as <b>"+escH(TARGETS[ex].name)+"</b>"+(name&&name!==TARGETS[ex].name?" (✎ renames it)":"")+"."); return true; }
+    tMsgSet("","These coordinates are already in the list as <b>"+escH(TARGETS[ex].name)+"</b>"+(name&&name!==TARGETS[ex].name&&canRename(TARGETS[ex])?" (✎ renames it)":"")+"."); return true; }
   if(name){ const k=nameKey(name);
     if(!k){ tMsgSet("bad","A name needs at least one letter or digit."); return false; }
     if(TARGETS.some(t=>nameKey(t.name)===k)){ tMsgSet("bad","<b>"+escH(name)+"</b> is already the name of another target in the list: choose another name."); return false; } }
@@ -1265,7 +1292,18 @@ function tgtAddTyped(name,raT,decT){
   tgtFormClear();
   tMsgSet("","<b>"+escH(TARGETS[ACTIVE].name)+"</b> added · "+escH(raT)+" "+escH(decT));
   render(); return true; }
-function tgtFormClear(){ $("tName").value=""; $("nRA").value=""; $("nDec").value=""; newHint(); }
+function tgtFormClear(){ $("tName").value=""; $("nRA").value=""; $("nDec").value=""; newHint();
+  NEWOPEN=false; newShow(); }                 // done: closed again, unless pinned
+const PIN_STORE="skybound.newpin.v1";
+let NEWPIN=false, NEWOPEN=false;
+function newShow(){
+  const open=NEWPIN||NEWOPEN||!TARGETS.length, b=$("tgtNew"), pin=$("newPin");
+  $("newTgt").hidden=!open;
+  b.hidden=NEWPIN||!TARGETS.length;            // nothing to open: the form is there anyway
+  b.textContent=open?"−":"+"; b.setAttribute("aria-expanded",String(open)); b.title=open?"close the form":"add a target";
+  pin.classList.toggle("on",NEWPIN); pin.setAttribute("aria-pressed",String(NEWPIN));
+  pin.title=NEWPIN?"pinned: the form stays open (click to let it close after each target)":"keep this form open"; }
+function newOpen(on){ NEWOPEN=on; newShow(); if(on) $("tName").focus(); }
 // what the button will do with what's typed: Find a name, or Add the coordinates
 function newHint(){
   const nm=$("tName").value.trim(), a=$("nRA").value.trim(), d=$("nDec").value.trim();
@@ -1275,8 +1313,10 @@ function newHint(){
   else if(nm) h="<b>Find</b> looks <b>"+escH(nm)+"</b> up (or RA and Dec below: added under this name).";
   else h="A name to look up, or RA and Dec (J2000) to add, with a name of yours if you like.";
   $("tFind").textContent=lab; $("nHint").innerHTML=h; }
+// targets given by their coordinates (typed, or from a file) can be renamed; a looked-up name is the object's
+const canRename=t=>!t.named||!!t.byCoords;
 function tgtRenameStart(i){
-  const L=$("tgtList"), row=L.querySelector('.trow[data-i="'+i+'"]'), t=TARGETS[i]; if(!row||!t) return;
+  const L=$("tgtList"), row=L.querySelector('.trow[data-i="'+i+'"]'), t=TARGETS[i]; if(!row||!t||!canRename(t)) return;
   const sel=row.querySelector(".tsel"), inp=document.createElement("input");
   inp.type="text"; inp.className="tren"; inp.value=t.name; inp.setAttribute("aria-label","new name for "+t.name);
   sel.hidden=true; sel.after(inp); inp.focus(); inp.select();
@@ -1286,7 +1326,7 @@ function tgtRenameStart(i){
     if(ok&&v&&v!==t.name){
       if(!k) tMsgSet("bad","A name needs at least one letter or digit.");
       else if(TARGETS.some(x=>x!==t&&nameKey(x.name)===k)) tMsgSet("bad","<b>"+escH(v)+"</b> is already the name of another target in the list: choose another name.");
-      else { tMsgSet("","<b>"+escH(t.name)+"</b> renamed <b>"+escH(v)+"</b>"); t.name=v; t.named=true; t.byCoords=true; } }
+      else { tMsgSet("","<b>"+escH(t.name)+"</b> renamed <b>"+escH(v)+"</b>"); t.name=v; t.named=true; t.byCoords=true; } }   // a name of yours: the field is asked by position
     L._html=null; render(); };
   inp.addEventListener("keydown",e=>{ if(e.key==="Enter"){ e.preventDefault(); finish(true); } else if(e.key==="Escape"){ e.preventDefault(); finish(false); } });
   inp.addEventListener("blur",()=>finish(true)); }
@@ -1389,10 +1429,8 @@ function sideStatus(level,label){          // the selected target's pointing lev
   $("railDot").style.background=col||""; $("railDot").title=label||"";
   $("mbDot").style.background=t?t.col:"var(--none)"; $("mbName").textContent=t?t.name:"no target";
   const m=$("mbPt"); m.className="mb-pt b-"+(level||"none"); m.textContent=level?SHORT[level]:"—"; miniShow(); }
-let statusSeen=true;
 const narrow=window.matchMedia("(max-width:1099px)");
-function miniShow(){ $("miniBar").hidden=!(narrow.matches&&!statusSeen&&tgtActive()); }
-if("IntersectionObserver" in window) new IntersectionObserver(es=>{ statusSeen=es[0].isIntersecting; miniShow(); }).observe($("statusBox"));
+function miniShow(){ $("miniBar").hidden=!narrow.matches; }
 (narrow.addEventListener?narrow.addEventListener("change",miniShow):narrow.addListener(miniShow));
 function remUI(){                          // one line: the telescope and its limits
   const o=$("scope").selectedOptions[0]; $("remScope").textContent=!o?"":o.value==="custom"?"Custom site":o.textContent;
@@ -1697,19 +1735,26 @@ $("tgtFoot").addEventListener("click",e=>{ const id=e.target.id;
   if(id==="tgtClear") tgtClear(); else if(id==="tgtSave") tgtSaveFile(); else if(id==="tgtLoad") $("tgtFile").click(); });
 $("tgtFilter").addEventListener("input",tgtUI);
 $("tgtSort").addEventListener("click",tgtSortAZ);
-for(const id of ["tName","nRA","nDec"]) $(id).addEventListener("input",newHint);
+for(const id of ["tName","nRA","nDec"]){ $(id).addEventListener("input",newHint);
+  $(id).addEventListener("keydown",e=>{ if(e.key==="Escape"&&!NEWPIN&&TARGETS.length){ newOpen(false); $("tgtNew").focus(); } }); }
+$("tgtNew").addEventListener("click",()=>newOpen(!(NEWOPEN||NEWPIN)));
+$("newPin").addEventListener("click",()=>{ NEWPIN=!NEWPIN; NEWOPEN=true;   // unpinned: stays open until the next target
+  try{ localStorage.setItem(PIN_STORE,NEWPIN?"1":"0"); }catch(e){ /* this visit only */ } newShow(); });
 // drag a row by its grip (mouse or finger) to reorder; ↑ ↓ on a grip move it by one
 (()=>{ const L=$("tgtList"); let drag=null;
   const marks=()=>L.querySelectorAll(".drop-above,.drop-below").forEach(r=>r.classList.remove("drop-above","drop-below"));
   L.addEventListener("pointerdown",e=>{ const gp=e.target.closest(".grip"); if(!gp||L.classList.contains("filtering")||e.button>0) return;
     e.preventDefault(); const row=gp.closest(".trow"); drag={from:+row.dataset.i,to:+row.dataset.i,id:e.pointerId,row}; row.classList.add("dragging"); });
-  window.addEventListener("pointermove",e=>{ if(!drag||e.pointerId!==drag.id) return;
-    const rows=[...L.querySelectorAll(".trow")]; let to=rows.length;
-    for(let k=0;k<rows.length;k++){ const b=rows[k].getBoundingClientRect(); if(e.clientY<b.top+b.height/2){ to=k; break; } }
+  const place=()=>{ const rows=[...L.querySelectorAll(".trow")]; let to=rows.length;
+    for(let k=0;k<rows.length;k++){ const b=rows[k].getBoundingClientRect(); if(drag.y<b.top+b.height/2){ to=k; break; } }
     drag.to=to; marks();
-    if(to!==drag.from&&to!==drag.from+1){ if(to<rows.length) rows[to].classList.add("drop-above"); else rows[rows.length-1].classList.add("drop-below"); }
-    const lb=L.getBoundingClientRect(); if(e.clientY<lb.top+18) L.scrollTop-=10; else if(e.clientY>lb.bottom-18) L.scrollTop+=10; });
-  const end=e=>{ if(!drag||e.pointerId!==drag.id) return; const d=drag; drag=null; marks(); d.row.classList.remove("dragging");
+    if(to!==drag.from&&to!==drag.from+1){ if(to<rows.length) rows[to].classList.add("drop-above"); else rows[rows.length-1].classList.add("drop-below"); } };
+  // held near the list's top or bottom edge, the list keeps scrolling (it shows only 3 rows)
+  const edge=()=>{ if(!drag) return; const lb=L.getBoundingClientRect(), v=drag.y<lb.top+14?-6:drag.y>lb.bottom-14?6:0;
+    if(v){ const s0=L.scrollTop; L.scrollTop+=v; if(L.scrollTop!==s0) place(); } drag.raf=requestAnimationFrame(edge); };
+  window.addEventListener("pointermove",e=>{ if(!drag||e.pointerId!==drag.id) return; drag.y=e.clientY; place();
+    if(!drag.raf) drag.raf=requestAnimationFrame(edge); });
+  const end=e=>{ if(!drag||e.pointerId!==drag.id) return; const d=drag; drag=null; cancelAnimationFrame(d.raf); marks(); d.row.classList.remove("dragging");
     if(d.to===d.from||d.to===d.from+1) return;
     const order=TARGETS.map((_,k)=>k).filter(k=>k!==d.from); order.splice(d.to>d.from?d.to-1:d.to,0,d.from); tgtReorder(order); };
   window.addEventListener("pointerup",end); window.addEventListener("pointercancel",end);
@@ -1867,19 +1912,21 @@ try{ const v=JSON.parse(localStorage.getItem(ALT_STORE)||"null");
 altShow();
 /* night vision, remembered in this browser */
 const NIGHT_STORE="skybound.night.v1";
-function setNight(on){ document.documentElement.classList.toggle("night",on); $("nightBtn").setAttribute("aria-pressed",String(on));
-  $("nightBtn").textContent=on?"Day view":"Night vision";
+function setNight(on){ document.documentElement.classList.toggle("night",on);
+  document.querySelectorAll(".night-tg").forEach(b=>{ b.setAttribute("aria-pressed",String(on)); b.textContent=b.id==="nightBtn"?(on?"Day view":"Night vision"):(on?"☀":"☾"); });
   try{ localStorage.setItem(NIGHT_STORE,on?"1":"0"); }catch(e){ /* this visit only */ } }
-$("nightBtn").addEventListener("click",()=>{ setNight(!document.documentElement.classList.contains("night")); render(); });
+document.querySelectorAll(".night-tg").forEach(b=>b.addEventListener("click",e=>{ e.stopPropagation();   // (the folded strip opens on a click)
+  setNight(!document.documentElement.classList.contains("night")); render(); }));
 try{ if(localStorage.getItem(NIGHT_STORE)==="1") setNight(true); }catch(e){ /* none kept */ }
-try{ setShade(localStorage.getItem(SHADE_STORE)!=="0"); setFold(localStorage.getItem(SIDE_STORE)==="folded"); }catch(e){ setShade(true); }
+try{ setShade(localStorage.getItem(SHADE_STORE)!=="0"); setFold(localStorage.getItem(SIDE_STORE)==="folded"); NEWPIN=localStorage.getItem(PIN_STORE)==="1"; }catch(e){ setShade(true); }
+miniShow();
 newHint();
 render();
 </script>
-<script src="js/lookup.js?v=1.5.0"></script>
-<script src="js/fov.js?v=1.5.0"></script>
-<script src="js/hips.js?v=1.5.0"></script>
-<script src="js/engine.js?v=1.5.0"></script>
-<script src="js/field.js?v=1.5.0"></script>
+<script src="js/lookup.js?v=1.6.0"></script>
+<script src="js/fov.js?v=1.6.0"></script>
+<script src="js/hips.js?v=1.6.0"></script>
+<script src="js/engine.js?v=1.6.0"></script>
+<script src="js/field.js?v=1.6.0"></script>
 </body>
 </html>

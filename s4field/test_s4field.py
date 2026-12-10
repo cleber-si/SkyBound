@@ -1045,7 +1045,7 @@ class TestServe(unittest.TestCase):
         self.assertIn(b"SkyBound", body)
         code, ctype, _ = self.raw("/js/field.js")
         self.assertEqual((code, ctype.split(";")[0]), (200, "text/javascript"))
-        self.assertEqual(self.raw("/js/field.js?v=1.5.0")[0], 200)          # the page asks with ?v=
+        self.assertEqual(self.raw("/js/field.js?v=1.6.0")[0], 200)          # the page asks with ?v=
         # nothing outside the folder, no hidden files, no unknown types
         for bad in ("/../../etc/passwd", "/%2e%2e/%2e%2e/etc/passwd", "/.git/config", "/s4field/s4field.pyc"):
             self.assertEqual(self.raw(bad)[0], 404, bad)
@@ -1343,8 +1343,11 @@ class TestPageLayout(unittest.TestCase):
             self.assertNotIn(gone, page + field, gone)
         self.assertRegex(page, r'<input type="hidden" id="ra">')
         self.assertRegex(page, r'<input type="hidden" id="dec">')
-        for part in ("newTgt", "tgtList", "dateBox", "statusBox", "obsRem", "miniBar", "shadeBtn", "sideFold"):
+        for part in ("newTgt", "tgtNew", "newPin", "tgtList", "dateBox", "nightBtn", "statusBox", "obsRem", "miniBar", "shadeBtn", "sideFold"):
             self.assertIn(f'id="{part}"', page, part)
+        # night vision lives in the sidebar (and the phone bar), not in the header
+        self.assertNotIn("night-tg", page[page.index("<header"):page.index("</header>")])
+        self.assertLess(page.index("<aside"), page.index('id="nightBtn"'))
         # the observatory card is the first card of the main column
         main = page[page.index("<main>"):]
         self.assertLess(main.index('id="obsCard"'), main.index("<h2>Visibility"))
