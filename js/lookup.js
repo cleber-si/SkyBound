@@ -180,7 +180,7 @@ const Lookup = (() => {
       ? "no reference index yet (<code>python3 tools/build_targets.py &lt;reference_tables folder&gt;</code>)"
       : "not in the reference tables";
     const net = !online ? "" : netWhy ? "the online services did not answer (no internet, or they are down)" : "unknown online";
-    throw new Error(`<b>${esc(name)}</b>: ${[net, tables].filter(Boolean).join("; ")}. Type RA/Dec below instead.`);
+    throw new Error(`<b>${esc(name)}</b>: ${[net, tables].filter(Boolean).join("; ")}. Type RA and Dec instead.`);
   }
 
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));

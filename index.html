@@ -46,13 +46,105 @@
      A red layer on top keeps only the red channel. */
   html.night,html.night body{background:#000}
   html.night header{filter:grayscale(1) brightness(.8)}
-  html.night main{filter:grayscale(1) invert(1) brightness(.8)}
+  html.night main,html.night .side,html.night .mini-bar{filter:grayscale(1) invert(1) brightness(.8)}
   html.night .countdown,html.night .fld-offset,html.night .tip-box,html.night #fSvg{filter:invert(1)}
-  html.night #timeline{filter:invert(1) brightness(.6)}
+  html.night #timeline{filter:invert(1)}   /* drawn in greys with textures: hue doesn't survive the red layer */
+  html.night .tl-legend .sw{filter:invert(1)}
+  html.night .sw-vis{background:#c4c4c4} html.night .sw-nov{background:#3a3a3a}
+  html.night .sw-sec{background:repeating-linear-gradient(135deg,#7a7a7a 0 2px,#363636 2px 4px)}
+  html.night .sw-none{background:radial-gradient(circle,#707070 0 1px,#151515 1.4px) 0 0/4px 4px}
+  html.night .sw-shade{background:#a8a8a8;height:4px;width:14px;border-radius:2px}
+  .n-only{display:none} html.night .n-only{display:inline} html.night .d-only{display:none}
   html.night .am-wrap{filter:invert(1)}   /* drawn with a night palette: dark daytime, light words */
   html.night::after{content:"";position:fixed;inset:0;background:#ff0000;mix-blend-mode:multiply;pointer-events:none;z-index:2147483647}
 
-  main{max-width:1180px;margin:0 auto;padding:20px 20px 44px}
+  .layout{display:grid;grid-template-columns:316px minmax(0,1fr);gap:18px;max-width:1560px;margin:0 auto;padding:20px 20px 44px;align-items:start}
+  .layout.folded{grid-template-columns:40px minmax(0,1fr)}
+  main{min-width:0}
+  .side{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;border-radius:12px}
+  .side-body{display:flex;flex-direction:column;gap:12px}
+  .layout.folded .side-body{display:none}
+  .side-rail{display:none}
+  .layout.folded .side-rail{display:flex;flex-direction:column;align-items:center;gap:10px;padding:8px 0 12px;cursor:pointer;
+         background:var(--card);border:1px solid var(--line);border-radius:12px}
+  .rail-dot{width:12px;height:12px;border-radius:50%;background:var(--none);flex:none}
+  .rail-name{writing-mode:vertical-rl;transform:rotate(180deg);font-weight:650;font-size:13px;color:var(--ink);max-height:60vh;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .side-fold,.side-unfold{font:600 14px var(--sans);line-height:1;border:1px solid var(--line);background:#fff;color:var(--grey);border-radius:7px;padding:3px 8px;cursor:pointer}
+  .side-fold:hover,.side-unfold:hover{color:var(--ink);border-color:var(--grey-2)}
+  .sbox{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;box-shadow:0 1px 2px rgba(11,26,46,.04)}
+  .sbox h2{margin:0 0 10px;font-size:11.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--grey)}
+  .sb-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+  .sb-head h2{margin:0}
+  .g-new{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:8px}
+  .g-new input{font-family:var(--mono);font-size:13px}
+  .new-hint{font-size:11.5px;color:var(--grey-2);margin-top:6px;line-height:1.4}
+  .new-hint b{color:var(--grey);font-weight:600}
+  #side .name-msg{min-height:0}
+  #side .name-msg:not(:empty){margin-top:6px}
+  /* the target list: the one place to choose a target */
+  .tl-count{color:var(--grey-2);letter-spacing:.02em}
+  .tl-filter{width:100%;margin-bottom:6px;font-size:13px}
+  .tlist{list-style:none;margin:0;padding:0;max-height:249px;overflow-y:auto;position:relative;border:1px solid var(--line);border-radius:9px;scrollbar-width:thin}
+  .tlist:empty{display:none}
+  .trow{display:flex;align-items:center;min-height:31px;border-bottom:1px solid #eef1f6;background:#fff}
+  .trow:last-child{border-bottom:0}
+  .trow.on{background:#e9f1fb}
+  .trow.dragging{opacity:.5}
+  .trow.drop-above{box-shadow:inset 0 2px 0 var(--sky)} .trow.drop-below{box-shadow:inset 0 -2px 0 var(--sky)}
+  .trow .grip{flex:none;cursor:grab;touch-action:none;border:0;background:none;color:var(--grey-2);padding:6px 3px 6px 7px;font-size:12px;line-height:1;letter-spacing:-3px}
+  .trow .grip:hover{color:var(--ink)}
+  .tlist.filtering .grip{visibility:hidden}
+  .trow .tsel{flex:1;min-width:0;display:flex;align-items:center;gap:7px;font:inherit;font-size:13px;border:0;background:none;text-align:left;cursor:pointer;color:var(--ink);padding:5px 4px}
+  .trow .tn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .trow.on .tsel{font-weight:650}
+  .trow .tdot{width:9px;height:9px;border-radius:50%;flex:none}
+  .trow .tb{flex:none;border:0;background:none;color:var(--grey-2);cursor:pointer;padding:4px 6px;font-size:13px;line-height:1}
+  .trow .tb:hover{color:var(--ink)} .trow .tb.tx{font-size:15px} .trow .tb.tx:hover{color:var(--red)}
+  .trow .tren{flex:1;min-width:0;font:inherit;font-size:13px;padding:3px 6px;margin:2px 4px}
+  .tl-foot{display:flex;flex-wrap:wrap;gap:2px 12px;margin-top:6px}
+  .tl-foot button{font:inherit;font-size:12px;border:0;background:none;color:var(--grey);text-decoration:underline;cursor:pointer;padding:2px 0}
+  #tgtBox .prec-box:not(:empty){margin-top:8px;font-size:11px}
+  #dateBox input[type=datetime-local]{width:100%;font-size:13.5px}
+  .date-nav{display:grid;grid-template-columns:auto auto 1fr auto auto;gap:6px;margin-top:8px}
+  .date-nav button{padding:6px 10px;font-family:var(--mono)}
+  .date-nav #nowBtn{font-family:var(--sans)}
+  /* status, in a narrow column */
+  #statusBox .status{gap:10px}
+  #statusBox .badges{flex-wrap:nowrap;width:100%;gap:8px}
+  #statusBox .badge-col{flex:1;min-width:0}
+  #statusBox .badge{font-size:14px;min-width:0;padding:8px 6px}
+  #statusBox .badge small{font-size:9.5px;letter-spacing:.02em}
+  #statusBox .badge-cap{font-size:9px;letter-spacing:.1em}
+  #statusBox .readout{min-width:0;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 8px}
+  #statusBox .ro .k{font-size:9.5px;letter-spacing:.04em}
+  #statusBox .ro .v{font-size:12px;white-space:nowrap}
+  #statusBox .clock{font-size:11px;margin-top:10px}
+  #statusBox .countdown{gap:6px 18px;padding:10px 14px;margin-top:10px}
+  #statusBox .cd-value{font-size:19px}
+  #statusBox .cd-label{font-size:10px;letter-spacing:.1em}
+  #statusBox .cd-note{margin-left:0}
+  .obs-rem div{font-size:12.5px;color:var(--grey);line-height:1.5}
+  .obs-rem #remScope{color:var(--ink);font-weight:600}
+  .obs-rem a{color:var(--grey)}
+  .obs-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px 22px;margin-bottom:12px}
+  @media(max-width:700px){.obs-grid{grid-template-columns:minmax(0,1fr)}}
+  .vis-btns{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+  /* narrower screens: the sidebar's boxes go on top, and a slim bar keeps the status in sight */
+  @media(max-width:1099px){
+    .layout,.layout.folded{display:flex;flex-direction:column;align-items:stretch;gap:0}
+    main{display:contents}                 /* so the observatory card can come first, as on wide screens */
+    #obsCard{order:-1}
+    .side{position:static;max-height:none;overflow:visible;margin-bottom:16px}
+    .obs-rem{display:none}
+    .side-body,.layout.folded .side-body{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:12px;align-items:start}
+    .side-fold,.layout.folded .side-rail{display:none}
+  }
+  .mini-bar{position:sticky;top:0;z-index:60;display:flex;align-items:center;gap:8px;padding:7px 14px;background:#fff;
+            border-bottom:1px solid var(--line);font-size:13px;box-shadow:0 2px 6px rgba(11,26,46,.08)}
+  .mini-bar b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+  .mb-dot{width:10px;height:10px;border-radius:50%;flex:none}
+  .mb-pt{color:#fff;font-weight:700;font-size:10.5px;letter-spacing:.03em;padding:2px 7px;border-radius:6px;flex:none}
+  .mb-t{margin-left:auto;font-family:var(--mono);font-size:12px;color:var(--grey);white-space:nowrap}
   .card{background:var(--card);border:1px solid var(--line);border-radius:12px;
         padding:16px 18px;margin-bottom:16px;box-shadow:0 1px 2px rgba(11,26,46,.04)}
   .card > h2{margin:0 0 14px;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--grey)}
@@ -136,6 +228,7 @@
   #amTip .r{display:flex;justify-content:space-between;gap:14px;color:var(--grey)}
   #amTip .r b{font-family:var(--mono);color:var(--ink);font-weight:600}
   #amTip hr{border:none;border-top:1px solid var(--line);margin:5px 0}
+  .sw-vis{background:var(--vis)} .sw-sec{background:var(--sec)} .sw-nov{background:var(--nov)} .sw-none{background:var(--none)} .sw-shade{background:rgba(120,135,158,.55)}
   .tl-legend{display:flex;gap:14px;margin-top:10px;font-size:12px;color:var(--grey);flex-wrap:wrap}
   .tl-legend span{display:inline-flex;align-items:center;gap:6px}
 
@@ -145,11 +238,6 @@
   code{font-family:var(--mono);font-size:12px;background:#eef2f8;padding:1px 5px;border-radius:4px}
 
   /* ---- top card: target + observatory ---- */
-  .top-grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:18px 28px}
-  @media(max-width:860px){.top-grid{grid-template-columns:minmax(0,1fr)}}
-  .top-col > h2{margin:0 0 12px;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--grey)}
-  .top-col + .top-col{border-left:1px solid var(--line);padding-left:28px}
-  @media(max-width:860px){.top-col + .top-col{border-left:0;padding-left:0;border-top:1px solid var(--line);padding-top:14px}}
   .name-row{display:flex;gap:8px}
   .name-row input{flex:1;min-width:0;font-size:15px;font-family:var(--sans)}
   .name-msg{font-size:12.5px;color:var(--grey);margin-top:6px;min-height:18px}
@@ -157,8 +245,6 @@
   .name-msg.bad{color:var(--red)}
   .lim-line{font-size:12px;color:var(--grey);margin-top:6px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
   .lim-line a{color:var(--navy-800);font-weight:600}
-  .date-row{display:flex;gap:6px;align-items:center}
-  .date-row input{flex:1;min-width:0}
   details.site-adv{margin-top:14px;border-top:1px solid var(--line);padding-top:10px}
   details.site-adv > summary{cursor:pointer;font-size:12.5px;color:var(--navy-800);font-weight:600}
 
@@ -240,16 +326,6 @@
   .copy-btn:hover{background:rgba(255,255,255,.2)}
   .info-btn{font-size:10.5px;font-weight:700;width:17px;height:17px;padding:0;margin-left:6px;border-radius:50%;line-height:15px;
             background:transparent;color:var(--gold);border:1px solid var(--gold);vertical-align:1px}
-  .tgt-list{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:10px;font-size:12.5px}
-  .tgt-list .tl-k{color:var(--grey);margin-right:2px}
-  .tchip{display:inline-flex;align-items:stretch;border:1px solid var(--line);border-radius:999px;background:#fff;overflow:hidden}
-  .tchip button{font:inherit;border:0;background:none;cursor:pointer;color:var(--ink);padding:3px 4px 3px 10px;display:inline-flex;align-items:center;gap:6px}
-  .tchip button.tx{padding:3px 9px 3px 4px;color:var(--grey);font-size:14px;line-height:1}
-  .tchip button.tx:hover{color:var(--red)}
-  .tchip i{width:9px;height:9px;border-radius:50%;background:var(--c);display:inline-block}
-  .tchip.on{border-color:var(--c);box-shadow:inset 0 0 0 1px var(--c);font-weight:650}
-  .tgt-list .tl-add{font:inherit;font-size:12px;border:1px dashed var(--grey-2);border-radius:999px;background:none;color:var(--ink);padding:3px 10px;cursor:pointer}
-  .tgt-list .tl-clear{font:inherit;font-size:12px;border:0;background:none;color:var(--grey);text-decoration:underline;cursor:pointer;padding:2px 4px}
   .tl-legend .tgt-leg{display:contents}
   .tl-legend .leg-tgt{font:inherit;color:inherit;background:none;border:1px solid transparent;border-radius:999px;
     padding:1px 8px 1px 6px;margin:-2px -4px;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
@@ -355,84 +431,118 @@
     <div class="sub">Where the mount can go — <em>anytime, anywhere</em>.</div>
   </div>
   <div class="hdr-right">
-    <div class="ver">v1.4.1</div>
+    <div class="ver">v1.5.0</div>
     <button class="night-btn" id="nightBtn" type="button" aria-pressed="false"
             title="Night vision: the whole page in dim red, to keep your eyes adapted to the dark. Works best in full screen (F11 on most computers), so the browser bars and other windows add no light">Night vision</button>
     <div class="sig">By <strong>Cleber Silva</strong> · UFC/MALTED · <a href="https://github.com/cleber-si/skybound" target="_blank" rel="noopener">source</a></div>
   </div>
 </header>
 
+<div class="mini-bar" id="miniBar" hidden aria-live="off">
+  <i class="mb-dot" id="mbDot"></i><b id="mbName"></b>
+  <span class="mb-pt b-none" id="mbPt">—</span><span class="mb-t" id="mbT"></span>
+</div>
+<div class="layout" id="layout">
+<aside class="side" id="side" aria-label="targets, date and status">
+  <div class="side-rail" id="sideRail">
+    <button type="button" class="side-unfold" id="sideUnfold" title="open the sidebar" aria-label="open the sidebar">&raquo;</button>
+    <span class="rail-dot" id="railDot"></span><span class="rail-name" id="railName"></span>
+  </div>
+  <div class="side-body" id="sideBody">
+    <section class="sbox" id="newTgt">
+      <div class="sb-head"><h2>New target</h2>
+        <button type="button" class="side-fold" id="sideFold" title="fold the sidebar" aria-label="fold the sidebar">&laquo;</button></div>
+      <span class="name-row">
+        <input type="text" id="tName" placeholder="name: AU Mic, TOI-2631…" autocomplete="off" aria-label="target name">
+        <button class="btn-primary" id="tFind" type="button">Find</button>
+      </span>
+      <div class="grid g-new">
+        <input type="text" id="nRA" data-decimal placeholder="RA (J2000)" autocomplete="off" aria-label="right ascension, J2000"
+               title="RA (J2000): 18 11 58.10 · 18:11:58 · 18.199 h">
+        <input type="text" id="nDec" data-decimal placeholder="Dec (J2000)" autocomplete="off" aria-label="declination, J2000"
+               title="Dec (J2000): -14 56 08.99 · -14:56:09 · -14.936°">
+      </div>
+      <div class="new-hint" id="nHint"></div>
+      <div class="name-msg" id="tMsg"></div>
+      <input type="hidden" id="ra"><input type="hidden" id="dec">
+    </section>
+
+    <section class="sbox" id="tgtBox">
+      <div class="sb-head"><h2>Targets <span class="tl-count" id="tgtCount"></span></h2>
+        <button type="button" class="btn-ghost btn-sm" id="tgtSort" title="sort the list by name (numbers in order: TOI-2440 before TOI-10001); drag ⋮⋮ to reorder by hand">A–Z</button></div>
+      <input type="search" class="tl-filter" id="tgtFilter" placeholder="filter the list" aria-label="filter the target list" hidden>
+      <ul class="tlist" id="tgtList"></ul>
+      <div class="tl-foot" id="tgtFoot"></div>
+      <div class="prec-box" id="precBox"></div>
+      <input type="file" id="tgtFile" accept=".csv,.txt,.tsv,text/csv,text/plain" hidden>
+    </section>
+
+    <section class="sbox" id="dateBox">
+      <h2>Date &amp; time at the site</h2>
+      <input type="datetime-local" id="when" step="1" aria-label="date and time at the site">
+      <div class="date-nav">
+        <button class="btn-ghost" id="prevMon" type="button" title="previous month">&laquo;</button>
+        <button class="btn-ghost" id="prevDay" type="button" title="previous night">&lsaquo;</button>
+        <button class="btn-ghost" id="nowBtn" type="button" title="back to now, kept up to date">Now</button>
+        <button class="btn-ghost" id="nextDay" type="button" title="next night">&rsaquo;</button>
+        <button class="btn-ghost" id="nextMon" type="button" title="next month">&raquo;</button>
+      </div>
+    </section>
+
+    <section class="sbox" id="statusBox">
+      <h2>Status now</h2>
+      <div class="status">
+        <div class="badges">
+          <div class="badge-col"><div class="badge-cap">Mount · pointing</div>
+            <div class="badge b-none" id="ptBadge">—<small id="ptSub">enter a target</small></div></div>
+          <div class="badge-col"><div class="badge-cap">Sky · darkness</div>
+            <div class="badge b-none" id="skyBadge">—<small id="skySub"></small></div></div>
+        </div>
+        <div class="readout" id="readout"></div>
+      </div>
+      <div class="clock" id="clock"></div>
+      <div class="countdown">
+        <div class="cd-item"><span class="cd-label" id="cdLabelA">Time to limit</span><span class="cd-value" id="cdA">—</span></div>
+        <div class="cd-item"><span class="cd-label" id="cdLabelB">Observable in</span><span class="cd-value" id="cdB">—</span></div>
+        <span class="cd-note" id="cdNote"></span>
+      </div>
+    </section>
+
+    <section class="sbox obs-rem" id="obsRem">
+      <h2>Observatory</h2>
+      <div><span id="remScope"></span> · <span id="remLim"></span> <a href="#obsCard" id="remLink">change</a></div>
+    </section>
+  </div>
+</aside>
+
 <main>
 
-  <section class="card" id="targetCard">
-    <div class="top-grid">
-      <div class="top-col">
-        <h2>Target</h2>
-        <label>Name
-          <span class="hint">a star, exoplanet host, TOI or Gaia DR3 ID (the reference tables first, then the s4field helper or online) · or type RA/Dec below</span>
-          <span class="name-row">
-            <input type="text" id="tName" placeholder="e.g. AU Mic, HD 10038, TOI-2631" autocomplete="off">
-            <button class="btn-primary" id="tFind" type="button">Find</button>
-          </span>
-        </label>
-        <div class="name-msg" id="tMsg"></div>
-        <div class="grid g-target" style="margin-top:10px">
-          <label>Right ascension (J2000)
-            <span class="hint"><code>18 11 58.10</code> · <code>18:11:58</code> · <code>18.199</code> h</span>
-            <input type="text" id="ra" data-decimal placeholder="hh mm ss.s" autocomplete="off">
-          </label>
-          <label>Declination (J2000)
-            <span class="hint"><code>-14 56 08.99</code> · <code>-14:56:09</code> · <code>-14.936</code>°</span>
-            <input type="text" id="dec" data-decimal placeholder="±dd mm ss" autocomplete="off">
-          </label>
-        </div>
-        <div class="prec-box" id="precBox" style="margin-top:8px"></div>
-        <div class="tgt-list" id="tgtList" hidden></div>
-        <input type="file" id="tgtFile" accept=".csv,.txt,.tsv,text/csv,text/plain" hidden>
-      </div>
-      <div class="top-col">
-        <h2>Observatory &amp; night</h2>
-        <label>Telescope
-          <select id="scope"></select>
-        </label>
-        <div class="lim-line">pointing limits: <span class="file-tag" id="limName">none loaded</span>
-          <a href="#" id="openSite">change</a></div>
-        <div class="dv-row alt-row" id="altRow">
-          <span class="dv-lab">Altitude limits</span>
-          <span class="dual">
-            <span class="dual-track"></span><span class="dual-fill" id="altFill"></span>
-            <input type="range" id="altLo" min="0" max="90" step="1" value="0" aria-label="lowest altitude allowed, degrees">
-            <input type="range" id="altHi" min="0" max="90" step="1" value="90" aria-label="highest altitude allowed, degrees">
-          </span>
-          <span class="dv-val" id="altVal"></span>
-          <button class="btn-ghost btn-sm" id="altReset" type="button" title="back to 0° … 90°: no altitude limit">default</button>
-        </div>
-        <label style="margin-top:10px">Date &amp; time at the site
-          <span class="date-row">
-            <span class="nav">
-              <button class="btn-ghost" id="prevMon" type="button" title="previous month">&laquo;</button>
-              <button class="btn-ghost" id="prevDay" type="button" title="previous night">&lsaquo;</button>
-            </span>
-            <input type="datetime-local" id="when" step="1">
-            <span class="nav">
-              <button class="btn-ghost" id="nextDay" type="button" title="next night">&rsaquo;</button>
-              <button class="btn-ghost" id="nextMon" type="button" title="next month">&raquo;</button>
-            </span>
-          </span>
-        </label>
-        <div class="row" style="margin-top:10px">
-          <label style="flex:1;min-width:190px">Dark enough when the Sun is below
-            <select id="darkLimit">
-              <option value="-18">−18° · astronomical night (faint targets)</option>
-              <option value="-12">−12° · nautical twilight</option>
-              <option value="-6">−6° · civil twilight</option>
-              <option value="0">0° · Sun below horizon (bright targets)</option>
-            </select>
-          </label>
-          <button class="btn-ghost" id="nowBtn" type="button">Now</button>
-          <button class="btn-primary" id="calcBtn" type="button">Compute</button>
-        </div>
-      </div>
+  <section class="card" id="obsCard">
+    <h2>Observatory &amp; night</h2>
+    <div class="obs-grid">
+      <label>Telescope
+        <select id="scope"></select>
+      </label>
+      <label>Dark enough when the Sun is below
+        <select id="darkLimit">
+          <option value="-18">−18° · astronomical night (faint targets)</option>
+          <option value="-12">−12° · nautical twilight</option>
+          <option value="-6">−6° · civil twilight</option>
+          <option value="0">0° · Sun below horizon (bright targets)</option>
+        </select>
+      </label>
+    </div>
+    <div class="lim-line">pointing limits: <span class="file-tag" id="limName">none loaded</span>
+      <a href="#" id="openSite">change</a></div>
+    <div class="dv-row alt-row" id="altRow">
+      <span class="dv-lab">Altitude limits</span>
+      <span class="dual">
+        <span class="dual-track"></span><span class="dual-fill" id="altFill"></span>
+        <input type="range" id="altLo" min="0" max="90" step="1" value="0" aria-label="lowest altitude allowed, degrees">
+        <input type="range" id="altHi" min="0" max="90" step="1" value="90" aria-label="highest altitude allowed, degrees">
+      </span>
+      <span class="dv-val" id="altVal"></span>
+      <button class="btn-ghost btn-sm" id="altReset" type="button" title="back to 0° … 90°: no altitude limit">default</button>
     </div>
 
     <details class="site-adv" id="siteAdv">
@@ -484,28 +594,12 @@
   </section>
 
   <section class="card">
-    <h2>Status now</h2>
-    <div class="status">
-      <div class="badges">
-        <div class="badge-col"><div class="badge-cap">Mount · pointing</div>
-          <div class="badge b-none" id="ptBadge">—<small id="ptSub">enter a target</small></div></div>
-        <div class="badge-col"><div class="badge-cap">Sky · darkness</div>
-          <div class="badge b-none" id="skyBadge">—<small id="skySub"></small></div></div>
-      </div>
-      <div class="readout" id="readout"></div>
-    </div>
-    <div class="clock" id="clock"></div>
-    <div class="countdown">
-      <div class="cd-item"><span class="cd-label" id="cdLabelA">Time to limit</span><span class="cd-value" id="cdA">—</span></div>
-      <div class="cd-item"><span class="cd-label" id="cdLabelB">Observable in</span><span class="cd-value" id="cdB">—</span></div>
-      <span class="cd-note" id="cdNote"></span>
-    </div>
-  </section>
-
-  <section class="card">
     <div class="card-head">
       <h2>Visibility<span class="vis-date" id="visDate"></span></h2>
+      <span class="vis-btns">
+      <button class="btn-ghost btn-sm" id="shadeBtn" type="button" aria-pressed="true">Darkness shading: on</button>
       <button class="btn-ghost btn-sm" id="toggleWins" type="button" aria-controls="windows" aria-expanded="false">Show list</button>
+      </span>
     </div>
     <p class="vis-summary" id="summary"></p>
     <ul class="win-list" id="windows" style="display:none"></ul>
@@ -516,11 +610,11 @@
       <div id="amTip"></div>
     </div>
     <div class="tl-legend">
-      <span><i class="dot" style="background:var(--vis)"></i>Pointable</span>
-      <span><i class="dot" style="background:var(--sec)"></i>Security zone</span>
-      <span><i class="dot" style="background:var(--nov)"></i>Not visible</span>
-      <span><i class="dot" style="background:var(--none)"></i>No limit data</span>
-      <span><i class="dot" style="background:rgba(120,135,158,.55)"></i>not dark (overlay)</span>
+      <span><i class="dot sw sw-vis"></i>Pointable</span>
+      <span><i class="dot sw sw-sec"></i>Security zone</span>
+      <span><i class="dot sw sw-nov"></i>Not visible</span>
+      <span><i class="dot sw sw-none"></i>No limit data</span>
+      <span id="legShade"><i class="dot sw sw-shade"></i><span class="d-only">not dark (grey layer)</span><span class="n-only">dark sky (stripe under the bar)</span></span>
     </div>
     <div class="tl-legend">
       <span class="tgt-leg" id="amTgtLegend"><span><i class="dot" style="background:var(--sky)"></i>Target</span></span>
@@ -556,9 +650,6 @@
       <div class="fov-panel" id="fovNew" hidden></div>
       <div class="fov-panel" id="fovPanel" hidden></div>
       <div class="row" style="align-items:center">
-        <label class="ftgt-lab">Target
-          <select id="fTarget" disabled><option value="">no target yet</option></select>
-        </label>
         <span class="tabs" role="tablist" id="fTabs">
           <button type="button" id="fTabBasic" class="on" role="tab">Basic</button>
           <button type="button" id="fTabAdv" role="tab">Advanced</button>
@@ -767,6 +858,7 @@
   </section>
 
 </main>
+</div>
 
 <!-- each file is asked for with ?v=<version>, so a new version never mixes with files
      the browser kept from an older one: change it with the header's version -->
@@ -1006,12 +1098,12 @@ let refMid=0;
 let SB_STATE=null;   // {refMs, ctx, cw} of the last render -- read by js/field.js
 
 /* ---- targets: every target considered in this session -------------------- */
-// A looked-up name keeps its name; RA/Dec typed by hand become "Target 1", "Target 2", ...
-// The selected target (ACTIVE) is the one in the RA/Dec boxes: status, timers, timeline and
-// comparison field follow it; the airmass plot shows them all.
+// A looked-up name keeps its name; RA/Dec added by hand take the name typed with them, or
+// become "Target 1", "Target 2", ... The selected target (ACTIVE) is chosen in the list (or on
+// the plot); its coordinates sit in two hidden inputs (#ra, #dec) that the rest of the page
+// reads. Status, timers, timeline and comparison field follow it; the plot shows them all.
 const TGT_COL=["#5aa9e6","#f0a23a","#a77bf3","#1fb39f","#e8689f","#86b83a","#5f7cf0","#c08a5a"];
 let TARGETS=[], ACTIVE=-1, nAnon=0, nCol=0;
-const EDITED=new Set();                // RA/Dec boxes typed in since the last target entered the list
 const tgtActive=()=>TARGETS[ACTIVE]||null;
 function tgtFind(ra,dec){              // ra in hours, dec in degrees; same star within 1"
   return TARGETS.findIndex(t=>Math.abs(t.dec-dec)<1/3600 && Math.abs((((t.ra-ra)*15%360)+540)%360-180)*Math.cos(dec*D2R)<1/3600); }
@@ -1020,10 +1112,9 @@ function tgtAdd(ra,dec,name,raTxt,decTxt){
   if(i<0){ TARGETS.push({ra,dec,raTxt,decTxt,name:name||("Target "+(++nAnon)),named:!!name,col:TGT_COL[nCol++%TGT_COL.length]}); i=TARGETS.length-1; }
   else if(name&&TARGETS[i].name!==name){ TARGETS[i].name=name; TARGETS[i].named=true; }
   return i; }
-// the typed RA/Dec join the list (with `name` when it was looked up); true if they are valid
+// the hidden RA/Dec join the list (with `name` when it was looked up or typed); true if they are valid
 function tgtCommit(name){
   const ra=parseAngle($("ra").value), dec=parseAngle($("dec").value);
-  EDITED.clear();
   if(!isFinite(ra)||!isFinite(dec)) return false;
   ACTIVE=tgtAdd(ra,dec,name||null,$("ra").value.trim(),$("dec").value.trim()); return true; }
 const nameKey=s=>String(s).toLowerCase().normalize("NFKD").replace(/[^a-z0-9]/g,"");   // as js/lookup.js
@@ -1031,18 +1122,18 @@ function tgtByName(name){               // a named target of the list, by name (
   const k=nameKey(name); return k?TARGETS.findIndex(t=>t.named&&nameKey(t.name)===k):-1; }
 function tgtUse(i){                    // select target i: fill RA/Dec and the name box, redraw
   const t=TARGETS[i]; if(!t) return;
-  ACTIVE=i; EDITED.clear(); $("ra").value=t.raTxt; $("dec").value=t.decTxt;
-  $("tName").value=t.named?t.name:""; $("tMsg").innerHTML=""; $("tMsg").className="name-msg";
+  ACTIVE=i; $("ra").value=t.raTxt; $("dec").value=t.decTxt;
+  $("tMsg").innerHTML=""; $("tMsg").className="name-msg";
   render(); }
 function tgtDel(i){
   TARGETS.splice(i,1);
   if(i===ACTIVE){ ACTIVE=-1;
     if(TARGETS.length){ tgtUse(Math.min(i,TARGETS.length-1)); return; }
-    $("ra").value=""; $("dec").value=""; $("tName").value=""; $("tMsg").innerHTML=""; }
+    $("ra").value=""; $("dec").value=""; $("tMsg").innerHTML=""; }
   else if(i<ACTIVE) ACTIVE--;
   render(); }
 function tgtClear(){ TARGETS=[]; ACTIVE=-1; nAnon=0; nCol=0;
-  $("ra").value=""; $("dec").value=""; $("tName").value=""; $("tMsg").innerHTML=""; render(); }
+  $("ra").value=""; $("dec").value=""; $("tMsg").innerHTML=""; render(); }
 
 /* ---- the list kept in this browser, saved to and loaded from a file ------- */
 // A file is CSV (or tab/semicolon separated): name,ra,dec, one target per row, J2000.
@@ -1052,7 +1143,7 @@ const TGT_STORE="skybound.targets.v1";
 let tgtStored=null, tgtRestored=false;
 function tgtStore(){
   if(!tgtRestored) return;              // not before the kept list is back
-  const v=JSON.stringify({active:ACTIVE,list:TARGETS.map(t=>({name:t.named?t.name:null,ra:t.raTxt,dec:t.decTxt,byCoords:!!t.byCoords}))});
+  const v=JSON.stringify({active:ACTIVE,list:TARGETS.map(t=>({name:t.named?t.name:null,auto:t.named?undefined:t.name,ra:t.raTxt,dec:t.decTxt,byCoords:!!t.byCoords}))});
   if(v===tgtStored) return; tgtStored=v;
   try{ localStorage.setItem(TGT_STORE,v); }catch(e){ /* this visit only */ } }
 function tgtRestore(){
@@ -1061,8 +1152,11 @@ function tgtRestore(){
   if(!v||!Array.isArray(v.list)) return;
   let act=-1;
   v.list.forEach((t,k)=>{ const ra=parseAngle(t.ra), dec=parseAngle(t.dec); if(!isFinite(ra)||!isFinite(dec)) return;
-    const i=tgtAdd(ra,dec,t.name||null,String(t.ra),String(t.dec)); if(t.byCoords) TARGETS[i].byCoords=true; if(k===v.active) act=i; });
-  if(act>=0){ ACTIVE=act; const t=TARGETS[act]; $("ra").value=t.raTxt; $("dec").value=t.decTxt; $("tName").value=t.named?t.name:""; } }
+    const i=tgtAdd(ra,dec,t.name||null,String(t.ra),String(t.dec)); if(t.byCoords) TARGETS[i].byCoords=true; if(k===v.active) act=i;
+    const m=!t.name&&/^Target (\d+)$/.exec(t.auto||"");      // "Target N" keeps its number
+    if(m){ TARGETS[i].name=t.auto; nAnon=Math.max(nAnon,+m[1]); } });
+  { const used=TARGETS.filter(t=>!t.named).map(t=>+(/^Target (\d+)$/.exec(t.name)||[0,0])[1]); nAnon=Math.max(0,...used); }
+  if(act>=0){ ACTIVE=act; const t=TARGETS[act]; $("ra").value=t.raTxt; $("dec").value=t.decTxt; } }
 function sexTxt(v,hours){ const neg=v<0; v=Math.abs(v); const dp=hours?3:2;
   let tot=Math.round(v*3600*10**dp)/10**dp; const a=Math.floor(tot/3600); tot-=a*3600; const b=Math.floor(tot/60), c=tot-b*60;
   return (neg?"-":hours?"":"+")+pad(a)+" "+pad(b)+" "+(c<10?"0":"")+c.toFixed(dp); }
@@ -1123,38 +1217,87 @@ async function tgtLoadFile(file){
   if(first>=0){ const keep=$("tMsg").innerHTML, cls=$("tMsg").className; tgtUse(first); $("tMsg").innerHTML=keep; $("tMsg").className=cls; }
   else render(); }
 const escH=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-function tgtUI(){                      // the chips, the field card's list and the plot legend
-  const L=$("tgtList");
-  let html=TARGETS.length?'<span class="tl-k">Targets</span>'+TARGETS.map((t,i)=>
-      '<span class="tchip'+(i===ACTIVE?' on':'')+'" style="--c:'+t.col+'"><button type="button" data-use="'+i+'" title="show '+escH(t.name)+'"><i></i>'+escH(t.name)+'</button>'
-      +'<button type="button" class="tx" data-del="'+i+'" aria-label="remove '+escH(t.name)+'" title="remove">×</button></span>').join("")
-    +(TARGETS.length>1?'<button type="button" class="tl-clear" id="tgtClear">clear all</button>':"")
-    +'<button type="button" class="tl-clear" id="tgtSave" title="download the list as a CSV file">save list</button>':"";
-  html+='<button type="button" class="tl-clear" id="tgtLoad" title="add the targets of a CSV file: name,ra,dec per row, or a name per row">'
-    +(TARGETS.length?"load list…":"Load a target list…")+'</button>';
-  if(ACTIVE<0&&isFinite(parseAngle($("ra").value))&&isFinite(parseAngle($("dec").value)))   // typed, not listed yet
-    html+='<button type="button" class="tl-add" id="tgtAddBtn">+ add these coordinates to the list</button>';
-  L.hidden=!html;
+function tgtUI(){                      // the list (the one target selector), the plot legend, the folded sidebar
+  const L=$("tgtList"), n=TARGETS.length, F=$("tgtFilter");
+  if(n<=8&&F.value) F.value="";          // the filter only exists for long lists
+  F.hidden=n<=8;
+  const fk=nameKey(F.value);
+  $("tgtCount").textContent=n?"("+n+")":""; $("tgtSort").hidden=n<2;
+  const html=TARGETS.map((t,i)=>{ const nm=escH(t.name), on=i===ACTIVE, show=!fk||nameKey(t.name).includes(fk);
+    return '<li class="trow'+(on?' on':'')+'" data-i="'+i+'"'+(show?'':' hidden')+'>'
+      +'<button type="button" class="grip" data-grip="'+i+'" title="drag to reorder (or the ↑ ↓ keys)" aria-label="move '+nm+'">⋮⋮</button>'
+      +'<button type="button" class="tsel" data-use="'+i+'" title="select '+nm+'"'+(on?' aria-current="true"':'')+'><i class="tdot" style="background:'+t.col+'"></i><span class="tn">'+nm+'</span></button>'
+      +'<button type="button" class="tb" data-ren="'+i+'" title="rename" aria-label="rename '+nm+'">✎</button>'
+      +'<button type="button" class="tb tx" data-del="'+i+'" title="remove" aria-label="remove '+nm+'">×</button></li>'; }).join("");
+  L.classList.toggle("filtering",!!fk);
   tgtStore();
   // rebuild only on a change: a redraw between mouse-down and mouse-up (a box losing focus
   // fires one) would replace the button under the pointer and swallow the click
   setHTML(L,html);
-  // the field card's two lists (controls row; summary bar, once a field is shown) and the plot legend
-  const sel=$("fTarget");
-  sel.disabled=!TARGETS.length;
-  setHTML(sel,tgtOptions());
-  if($("fTargetSum")) setHTML($("fTargetSum"),tgtOptions());
-  setHTML($("amTgtLegend"),TARGETS.length
+  if(ACTIVE!==L._act){ L._act=ACTIVE; const r=L.querySelector(".trow.on");     // the selected row in sight, in the list only
+    if(r){ if(r.offsetTop<L.scrollTop) L.scrollTop=r.offsetTop;
+      else if(r.offsetTop+r.offsetHeight>L.scrollTop+L.clientHeight) L.scrollTop=r.offsetTop+r.offsetHeight-L.clientHeight; } }
+  setHTML($("tgtFoot"),(n?'<button type="button" id="tgtSave" title="download the list, in this order, as a CSV file">save list</button>':"")
+    +'<button type="button" id="tgtLoad" title="add the targets of a CSV file: name,ra,dec per row, or a name per row">'+(n?"load list…":"Load a target list…")+'</button>'
+    +(n>1?'<button type="button" id="tgtClear">clear all</button>':""));
+  const t=tgtActive(); $("railName").textContent=t?t.name:"no target";
+  setHTML($("amTgtLegend"),n
     ?TARGETS.map((t,i)=>'<button type="button" class="leg-tgt'+(i===ACTIVE?" on":"")+'" data-use="'+i+'" title="select '+escH(t.name)+'"'
         +(i===ACTIVE?' aria-current="true"':'')+'><i class="dot" style="background:'+t.col+'"></i>'+escH(t.name)+'</button>').join("")
     :'<span><i class="dot" style="background:var(--sky)"></i>Target</span>'); }
+const tMsgSet=(cls,html)=>{ $("tMsg").className="name-msg"+(cls?" "+cls:""); $("tMsg").innerHTML=html; };
+// the New target form: RA and Dec typed (with a name, or none) join the list as they are, no lookup
+function tgtAddTyped(name,raT,decT){
+  name=String(name||"").trim().replace(/\s+/g," ");
+  if(!raT||!decT){ tMsgSet("bad","Type both RA and Dec (J2000), or clear them to look a name up."); return false; }
+  let ra=parseAngle(raT), dec=parseAngle(decT);
+  if(isFinite(ra)&&ra>24&&!/[\s:hm]/.test(raT)){ ra/=15; raT=sexTxt(ra*15,true); }     // RA in degrees
+  if(!isFinite(ra)||!isFinite(dec)||ra<0||ra>=24||Math.abs(dec)>90){
+    tMsgSet("bad","RA or Dec not understood: RA in hours (<code>18 11 58.1</code>, <code>18:11:58</code>, <code>18.199</code>) or degrees, Dec in degrees."); return false; }
+  const ex=tgtFind(ra,dec);
+  if(ex>=0){ tgtUse(ex); tgtFormClear();
+    tMsgSet("","These coordinates are already in the list as <b>"+escH(TARGETS[ex].name)+"</b>"+(name&&name!==TARGETS[ex].name?" (✎ renames it)":"")+"."); return true; }
+  if(name){ const k=nameKey(name);
+    if(!k){ tMsgSet("bad","A name needs at least one letter or digit."); return false; }
+    if(TARGETS.some(t=>nameKey(t.name)===k)){ tMsgSet("bad","<b>"+escH(name)+"</b> is already the name of another target in the list: choose another name."); return false; } }
+  $("ra").value=raT; $("dec").value=decT; tgtCommit(name||null);
+  if(name) TARGETS[ACTIVE].byCoords=true;   // a name of yours: never looked up, never remembered as a lookup
+  tgtFormClear();
+  tMsgSet("","<b>"+escH(TARGETS[ACTIVE].name)+"</b> added · "+escH(raT)+" "+escH(decT));
+  render(); return true; }
+function tgtFormClear(){ $("tName").value=""; $("nRA").value=""; $("nDec").value=""; newHint(); }
+// what the button will do with what's typed: Find a name, or Add the coordinates
+function newHint(){
+  const nm=$("tName").value.trim(), a=$("nRA").value.trim(), d=$("nDec").value.trim();
+  let lab="Find", h;
+  if(a||d){ lab="Add"; h=a&&d?"<b>Add</b> puts these coordinates in the list as <b>"+escH(nm||"Target "+(nAnon+1))+"</b>, with no lookup."
+                               :"<b>Add</b> needs both RA and Dec (J2000)."; }
+  else if(nm) h="<b>Find</b> looks <b>"+escH(nm)+"</b> up (or RA and Dec below: added under this name).";
+  else h="A name to look up, or RA and Dec (J2000) to add, with a name of yours if you like.";
+  $("tFind").textContent=lab; $("nHint").innerHTML=h; }
+function tgtRenameStart(i){
+  const L=$("tgtList"), row=L.querySelector('.trow[data-i="'+i+'"]'), t=TARGETS[i]; if(!row||!t) return;
+  const sel=row.querySelector(".tsel"), inp=document.createElement("input");
+  inp.type="text"; inp.className="tren"; inp.value=t.name; inp.setAttribute("aria-label","new name for "+t.name);
+  sel.hidden=true; sel.after(inp); inp.focus(); inp.select();
+  let done=false;
+  const finish=ok=>{ if(done) return; done=true;
+    const v=inp.value.trim().replace(/\s+/g," "), k=nameKey(v);
+    if(ok&&v&&v!==t.name){
+      if(!k) tMsgSet("bad","A name needs at least one letter or digit.");
+      else if(TARGETS.some(x=>x!==t&&nameKey(x.name)===k)) tMsgSet("bad","<b>"+escH(v)+"</b> is already the name of another target in the list: choose another name.");
+      else { tMsgSet("","<b>"+escH(t.name)+"</b> renamed <b>"+escH(v)+"</b>"); t.name=v; t.named=true; t.byCoords=true; } }
+    L._html=null; render(); };
+  inp.addEventListener("keydown",e=>{ if(e.key==="Enter"){ e.preventDefault(); finish(true); } else if(e.key==="Escape"){ e.preventDefault(); finish(false); } });
+  inp.addEventListener("blur",()=>finish(true)); }
+function tgtReorder(order){             // order: the old indices, in the new order
+  const act=tgtActive(); TARGETS=order.map(k=>TARGETS[k]); ACTIVE=act?TARGETS.indexOf(act):-1;
+  $("tgtList")._html=null; $("tgtList")._act=null; render(); }
+function tgtSortAZ(){
+  tgtReorder(TARGETS.map((_,k)=>k).sort((a,b)=>TARGETS[a].name.localeCompare(TARGETS[b].name,undefined,{numeric:true,sensitivity:"base"}))); }
 // rebuild an element only when its markup changes (a redraw under the pointer swallows clicks,
 // and one under an open drop-down list closes it)
 function setHTML(e,html){ if(e._html!==html){ e.innerHTML=html; e._html=html; } }
-function tgtOptions(){
-  if(!TARGETS.length) return '<option value="">no target yet</option>';
-  return (ACTIVE<0?'<option value="" selected>'+(isFinite(parseAngle($("ra").value))?"typed coordinates":"choose a target")+'</option>':"")
-    +TARGETS.map((t,i)=>'<option value="'+i+'"'+(i===ACTIVE?" selected":"")+'>'+escH(t.name)+'</option>').join(""); }
 function tgtCurves(lat,lon,refMs,base,end){   // altitude curves of every target but the selected one
   return TARGETS.map((t,i)=>{ if(i===ACTIVE) return null;
     const c=makeCtx(t.ra,t.dec,lat,lon,new Date(refMs)), pts=[];
@@ -1190,6 +1333,7 @@ function fillStatus(ms, ctx){
   const dark=sa<DARK;
   const ptLabel=pt.level==="visible"?"POINTABLE":pt.level==="security"?"SECURITY ZONE":pt.level==="none"?"NO LIMIT DATA":"NOT POINTABLE";
   const ptb=$("ptBadge"); ptb.className="badge b-"+pt.level; ptb.firstChild.textContent=ptLabel; $("ptSub").textContent=pt.reason;
+  sideStatus(pt.level,ptLabel);
   const skyb=$("skyBadge"); skyb.className="badge b-"+(dark?"visible":"bright"); skyb.firstChild.textContent=dark?"VISIBLE":"NOT VISIBLE"; $("skySub").textContent=skyLabel(sa);
   const level=(pt.level==="notvisible"||pt.level==="none")?pt.level:(dark?pt.level:"bright");
   const am=p.alt>0?(1/Math.sin(p.alt*D2R)):null;
@@ -1208,6 +1352,7 @@ const siteCtx=(lat,lon)=>({ra:NaN,dec:NaN,lat,lon,raApp:NaN,decApp:NaN,eqeq:0});
 function fillSky(ms,ctx,why){
   const date=new Date(ms), sa=sunAlt(date,ctx), dark=sa<DARK, m=moonAltAz(date,ctx);
   const ptb=$("ptBadge"); ptb.className="badge b-none"; ptb.firstChild.textContent="—"; $("ptSub").textContent=why;
+  sideStatus(null,"");
   const skyb=$("skyBadge"); skyb.className="badge b-"+(dark?"visible":"bright"); skyb.firstChild.textContent=dark?"VISIBLE":"NOT VISIBLE"; $("skySub").textContent=skyLabel(sa);
   $("readout").innerHTML=[["Sun alt",sa.toFixed(1)+"°"],["Moon alt",m.alt.toFixed(1)+"°"],["Moon az",azConv(m.az).toFixed(1)+"°"],
     ["Moon lit",Math.round(moonIllum(date)*100)+"%"]].map(([k,v])=>'<div class="ro"><span class="k">'+k+'</span><span class="v">'+v+'</span></div>').join("");
@@ -1224,9 +1369,9 @@ function renderSky(refMs,lat,lon,why){
   { const d=lp(cw.base); $("visDate").textContent="· "+d.getUTCDate()+" "+MON[d.getUTCMonth()]+" "+d.getUTCFullYear(); }
   fillSky(refMs,ctx,why);
   $("summary").innerHTML = why==="choose a target"
-    ? "No target selected: pick one from the list above the plot, or type a new one."
+    ? "No target selected: pick one from the target list, or add a new one."
     : why==="enter a target"
-    ? "No target yet: type a name or RA/Dec above. Until then the plot shows the night and the Moon."
+    ? "No target yet: type a name or RA/Dec under <i>New target</i>. Until then the plot shows the night and the Moon."
     : "These RA / Dec can't be read (formats above each box). The plot shows the night and the Moon.";
   $("windows").innerHTML="";
   const ticks=hourTicks(cw.base,cw.end);
@@ -1237,11 +1382,38 @@ function renderSky(refMs,lat,lon,why){
   if(typeof Field!=="undefined") Field.onRender();
 }
 
+/* ---- the sidebar: its folded strip, the phone bar and the observatory reminder ---- */
+const SHORT={visible:"POINTABLE",security:"SECURITY",notvisible:"NOT POINTABLE",none:"NO LIMIT DATA"};
+function sideStatus(level,label){          // the selected target's pointing level, where the status box can't be seen
+  const t=tgtActive(), col=level?getComputedStyle(document.documentElement).getPropertyValue(level==="visible"?"--vis":level==="security"?"--sec":level==="notvisible"?"--nov":"--none"):"";
+  $("railDot").style.background=col||""; $("railDot").title=label||"";
+  $("mbDot").style.background=t?t.col:"var(--none)"; $("mbName").textContent=t?t.name:"no target";
+  const m=$("mbPt"); m.className="mb-pt b-"+(level||"none"); m.textContent=level?SHORT[level]:"—"; miniShow(); }
+let statusSeen=true;
+const narrow=window.matchMedia("(max-width:1099px)");
+function miniShow(){ $("miniBar").hidden=!(narrow.matches&&!statusSeen&&tgtActive()); }
+if("IntersectionObserver" in window) new IntersectionObserver(es=>{ statusSeen=es[0].isIntersecting; miniShow(); }).observe($("statusBox"));
+(narrow.addEventListener?narrow.addEventListener("change",miniShow):narrow.addListener(miniShow));
+function remUI(){                          // one line: the telescope and its limits
+  const o=$("scope").selectedOptions[0]; $("remScope").textContent=!o?"":o.value==="custom"?"Custom site":o.textContent;
+  $("remLim").textContent=hasTable()?"limits: "+$("limName").textContent:altOn()?"altitude "+ALTLIM.lo+"° to "+ALTLIM.hi+"°":"no pointing limits"; }
+const SIDE_STORE="skybound.side.v1";
+function setFold(on){ $("layout").classList.toggle("folded",on);
+  try{ localStorage.setItem(SIDE_STORE,on?"folded":"open"); }catch(e){ /* this visit only */ } }
+let SHADE=true;
+const SHADE_STORE="skybound.shade.v1";
+function setShade(on){ SHADE=on; const b=$("shadeBtn"); b.textContent="Darkness shading: "+(on?"on":"off"); b.setAttribute("aria-pressed",String(on));
+  b.title="Grey on the pointing bar: the Sun is above your darkness limit ("+(DARK<0?"−":"")+Math.abs(DARK)+"°), so it isn't dark enough."
+    +" In night vision it is a stripe under the bar instead, lit where the sky is dark. Click to "+(on?"hide":"show")+" it.";
+  $("legShade").hidden=!on;
+  try{ localStorage.setItem(SHADE_STORE,on?"1":"0"); }catch(e){ /* this visit only */ } }
+
 /* ---- two always-visible timers: pointing limit + observability ---------- */
 function paintTimers(nowMs){
   const sec=liveMode;
   $("cdLabelA").textContent=tA_label; $("cdA").textContent = tA_ts!=null?dur(tA_ts-nowMs,sec):"—";
   $("cdLabelB").textContent=tB_label; $("cdB").textContent = tB_ts!=null?dur(tB_ts-nowMs,sec):"—";
+  $("mbT").textContent = tA_ts!=null?tA_label+" "+dur(tA_ts-nowMs,false):"";
   if(liveMode && ((tA_ts!=null && nowMs>=tA_ts) || (tB_ts!=null && nowMs>=tB_ts))) render();
 }
 function updateNow(){
@@ -1260,7 +1432,7 @@ function render(){
   const lat=parseFloat($("lat").value), lon=parseFloat($("lon").value);
   const refMs=liveMode?Date.now():parseISO($("when").value);
   if(liveMode) $("when").value=fmtISO(refMs);
-  SITE_P = pressFromAlt(parseFloat($("alt").value)); CONV = $("azconv").value;
+  SITE_P = pressFromAlt(parseFloat($("alt").value)); CONV = $("azconv").value; remUI();
   if(!isFinite(ra)||!isFinite(dec)){
     const empty=!$("ra").value.trim() && !$("dec").value.trim();
     ACTIVE=-1; tgtUI();
@@ -1335,17 +1507,34 @@ const COL={visible:"#1f9d63",security:"#E2A123",notvisible:"#c0392b",none:"#8896
 const lerp=(a,b,t)=>a+(b-a)*t;
 const mix=(c1,c2,t)=>[Math.round(lerp(c1[0],c2[0],t)),Math.round(lerp(c1[1],c2[1],t)),Math.round(lerp(c1[2],c2[2],t))];
 const rgb=c=>"rgb("+c[0]+","+c[1]+","+c[2]+")";
+// The pointing bar. Night vision turns every colour into a shade of red, and green, amber and red
+// come out alike; so at night the levels are drawn as greys of different brightness with
+// textures, and the darkness (a grey layer by day) becomes a stripe under the bar, lit where it is dark.
 function drawTimeline(base,end,ptIv,darkIv,refMs,ticks){
-  const {g,W,H}=setupCanvas($("timeline"),44);
+  const NV=document.documentElement.classList.contains("night");
+  const {g,W,H}=setupCanvas($("timeline"),NV?50:44);
   const padL=PADL, padR=W-PADR_OFF, span=end-base, x=t=>padL+(t-base)/span*(padR-padL);
-  const top=5, barH=24;
-  if(!ptIv.length){ g.fillStyle="#e6ebf2"; g.fillRect(padL,top,padR-padL,barH); }
-  ptIv.forEach(i=>{ g.fillStyle=COL[i.lv]||COL.none; const x0=x(i.start),x1=x(i.end); g.fillRect(x0,top,Math.max(1,x1-x0),barH); });
-  darkIv.forEach(i=>{ if(!i.lv){ g.fillStyle="rgba(120,135,158,.55)"; const x0=x(i.start),x1=x(i.end); g.fillRect(x0,top,Math.max(1,x1-x0),barH); } });
+  const top=5, barH=NV?22:24, below=NV&&SHADE?7:3;
+  const bar=(i,fill)=>{ g.fillStyle=fill; const x0=x(i.start),x1=x(i.end); g.fillRect(x0,top,Math.max(1,x1-x0),barH); };
+  if(!NV){
+    if(!ptIv.length){ g.fillStyle="#e6ebf2"; g.fillRect(padL,top,padR-padL,barH); }
+    ptIv.forEach(i=>bar(i,COL[i.lv]||COL.none));
+    if(SHADE) darkIv.forEach(i=>{ if(!i.lv) bar(i,"rgba(120,135,158,.55)"); });
+  } else {
+    const pat=(w,h,draw)=>{ const c=document.createElement("canvas"); c.width=w; c.height=h; draw(c.getContext("2d")); return g.createPattern(c,"repeat"); };
+    const stripes=pat(6,6,q=>{ q.fillStyle="#7a7a7a"; q.fillRect(0,0,6,6); q.strokeStyle="#363636"; q.lineWidth=2;
+      q.beginPath(); q.moveTo(-1,7); q.lineTo(7,-1); q.moveTo(5,7); q.lineTo(7,5); q.moveTo(-1,1); q.lineTo(1,-1); q.stroke(); });
+    const dots=pat(5,5,q=>{ q.fillStyle="#151515"; q.fillRect(0,0,5,5); q.fillStyle="#707070"; q.fillRect(2,2,1.4,1.4); });
+    const NCOL={visible:"#c4c4c4",security:stripes,notvisible:"#3a3a3a",none:dots};
+    if(!ptIv.length){ g.fillStyle=dots; g.fillRect(padL,top,padR-padL,barH); }
+    ptIv.forEach(i=>bar(i,NCOL[i.lv]||dots));
+    if(SHADE){ const sy=top+barH+3; g.fillStyle="#262626"; g.fillRect(padL,sy,padR-padL,3);
+      darkIv.forEach(i=>{ if(i.lv){ g.fillStyle="#a8a8a8"; const x0=x(i.start),x1=x(i.end); g.fillRect(x0,sy,Math.max(1,x1-x0),3); } }); }
+  }
   g.textBaseline="alphabetic";
-  ticks.forEach(t=>{ const px=x(t); g.fillStyle="#c3ccd8"; g.fillRect(px,top,1,barH+3);
-    g.fillStyle="#5b6b7d"; g.textAlign=px<padL+14?"left":px>padR-14?"right":"center"; g.fillText(pad(lp(t).getUTCHours())+"h",px,H-3); });
-  const nt=refMs; if(nt>=base&&nt<=end){ g.fillStyle="#0e1f33"; g.fillRect(x(nt)-1,top-3,2,barH+6); }
+  ticks.forEach(t=>{ const px=x(t); g.fillStyle=NV?"#5c5c5c":"#c3ccd8"; g.fillRect(px,top,1,barH+below);
+    g.fillStyle=NV?"#9a9a9a":"#5b6b7d"; g.textAlign=px<padL+14?"left":px>padR-14?"right":"center"; g.fillText(pad(lp(t).getUTCHours())+"h",px,H-3); });
+  const nt=refMs; if(nt>=base&&nt<=end){ g.fillStyle=NV?"#ededed":"#0e1f33"; g.fillRect(x(nt)-1,top-3,2,barH+6); }
 }
 // times the Sun crosses altitude h (degrees) between base and end: [{t, rising}]
 function sunCrossings(ctx,base,end,h){ const out=[]; let t0=base, a0=sunAlt(new Date(base),ctx)-h;
@@ -1396,7 +1585,7 @@ function drawAirmass(sc,refMs,ticks,ctx,others,act){
       g.save(); g.translate(px+(c.rising?-4:4),top+5); g.rotate(-Math.PI/2);
       g.font="600 10.5px "+FF; g.textAlign="right"; g.textBaseline=c.rising?"bottom":"top";
       const txt=name(c.rising)+" "+hmL(c.t);
-      g.lineWidth=3; g.strokeStyle=dark?"rgba(10,17,40,.85)":HALO; g.strokeText(txt,0,0);
+      g.lineWidth=3; g.lineJoin="round"; g.strokeStyle=dark?"rgba(10,17,40,.85)":HALO; g.strokeText(txt,0,0);
       g.fillStyle=dark?"#d6deec":(h>-1?"#b85a1e":"#4c5d80"); g.fillText(txt,0,0); g.restore(); }); });
   g.font="bold 11.5px "+FF; g.fillStyle=LBL; g.textBaseline="middle"; g.textAlign="right";
   [0,30,60,90].forEach(a=> g.fillText(a+"°",padL-6,yA(a)));
@@ -1424,7 +1613,7 @@ function drawAirmass(sc,refMs,ticks,ctx,others,act){
   if(peak>2){ g.fillStyle="#e0524f"; g.textAlign="center"; g.textBaseline="bottom"; g.fillText("Moon",ppx,ppy-3); }
   labels.forEach(([nm,col,pk,on])=>{ const px=x(pk.t), py=yA(pk.alt);
     g.font=(on?"bold ":"600 ")+"11px "+FF; g.textAlign=px<padL+40?"left":px>padR-40?"right":"center"; g.textBaseline="bottom";
-    g.lineWidth=3; g.strokeStyle=sunAlt(new Date(pk.t),ctx)<-9?"rgba(10,17,40,.8)":"rgba(255,255,255,.85)";
+    g.lineWidth=3; g.lineJoin="round"; g.strokeStyle=NV||sunAlt(new Date(pk.t),ctx)<-9?"rgba(10,17,40,.8)":"rgba(255,255,255,.85)";
     g.strokeText(nm,px,py-4); g.fillStyle=col; g.fillText(nm,px,py-4); });
   const nt=refMs;
   if(nt>=base&&nt<=sc.end){ const px=x(nt); g.strokeStyle="rgba(255,255,255,.9)"; g.lineWidth=1.5;
@@ -1502,10 +1691,33 @@ $("altReset").addEventListener("click",()=>{ $("altLo").value=0; $("altHi").valu
 function shiftWhen(days,months){ let ms=parseISO($("when").value); const d=lp(ms);
   ms=Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+months,d.getUTCDate()+days,d.getUTCHours(),d.getUTCMinutes(),d.getUTCSeconds())-siteTZ*60000;
   liveMode=false; $("when").value=fmtISO(ms); render(); }
-$("tgtList").addEventListener("click",e=>{ const u=e.target.closest("[data-use]"), d=e.target.closest("[data-del]");
-  if(d) tgtDel(+d.dataset.del); else if(u) tgtUse(+u.dataset.use); else if(e.target.id==="tgtClear") tgtClear();
-  else if(e.target.id==="tgtSave") tgtSaveFile(); else if(e.target.id==="tgtLoad") $("tgtFile").click();
-  else if(e.target.id==="tgtAddBtn"){ tgtCommit(); render(); } });
+$("tgtList").addEventListener("click",e=>{ const u=e.target.closest("[data-use]"), d=e.target.closest("[data-del]"), r=e.target.closest("[data-ren]");
+  if(d) tgtDel(+d.dataset.del); else if(r) tgtRenameStart(+r.dataset.ren); else if(u) tgtUse(+u.dataset.use); });
+$("tgtFoot").addEventListener("click",e=>{ const id=e.target.id;
+  if(id==="tgtClear") tgtClear(); else if(id==="tgtSave") tgtSaveFile(); else if(id==="tgtLoad") $("tgtFile").click(); });
+$("tgtFilter").addEventListener("input",tgtUI);
+$("tgtSort").addEventListener("click",tgtSortAZ);
+for(const id of ["tName","nRA","nDec"]) $(id).addEventListener("input",newHint);
+// drag a row by its grip (mouse or finger) to reorder; ↑ ↓ on a grip move it by one
+(()=>{ const L=$("tgtList"); let drag=null;
+  const marks=()=>L.querySelectorAll(".drop-above,.drop-below").forEach(r=>r.classList.remove("drop-above","drop-below"));
+  L.addEventListener("pointerdown",e=>{ const gp=e.target.closest(".grip"); if(!gp||L.classList.contains("filtering")||e.button>0) return;
+    e.preventDefault(); const row=gp.closest(".trow"); drag={from:+row.dataset.i,to:+row.dataset.i,id:e.pointerId,row}; row.classList.add("dragging"); });
+  window.addEventListener("pointermove",e=>{ if(!drag||e.pointerId!==drag.id) return;
+    const rows=[...L.querySelectorAll(".trow")]; let to=rows.length;
+    for(let k=0;k<rows.length;k++){ const b=rows[k].getBoundingClientRect(); if(e.clientY<b.top+b.height/2){ to=k; break; } }
+    drag.to=to; marks();
+    if(to!==drag.from&&to!==drag.from+1){ if(to<rows.length) rows[to].classList.add("drop-above"); else rows[rows.length-1].classList.add("drop-below"); }
+    const lb=L.getBoundingClientRect(); if(e.clientY<lb.top+18) L.scrollTop-=10; else if(e.clientY>lb.bottom-18) L.scrollTop+=10; });
+  const end=e=>{ if(!drag||e.pointerId!==drag.id) return; const d=drag; drag=null; marks(); d.row.classList.remove("dragging");
+    if(d.to===d.from||d.to===d.from+1) return;
+    const order=TARGETS.map((_,k)=>k).filter(k=>k!==d.from); order.splice(d.to>d.from?d.to-1:d.to,0,d.from); tgtReorder(order); };
+  window.addEventListener("pointerup",end); window.addEventListener("pointercancel",end);
+  L.addEventListener("keydown",e=>{ const gp=e.target.closest(".grip"); if(!gp||L.classList.contains("filtering")) return;
+    if(e.key!=="ArrowUp"&&e.key!=="ArrowDown") return; e.preventDefault();
+    const i=+gp.dataset.grip, j=i+(e.key==="ArrowUp"?-1:1); if(j<0||j>=TARGETS.length) return;
+    const order=TARGETS.map((_,k)=>k); order[i]=j; order[j]=i; tgtReorder(order);
+    const ng=L.querySelector('.grip[data-grip="'+j+'"]'); if(ng) ng.focus(); }); })();
 $("amTgtLegend").addEventListener("click",e=>{ const u=e.target.closest("[data-use]"); if(u) tgtUse(+u.dataset.use); });
 $("scope").addEventListener("change",applyScope);
 $("azconv").addEventListener("change",render);
@@ -1616,27 +1828,21 @@ $("csvTemplate").addEventListener("click",()=>downloadBlob(makeZip([
   ["README.txt",TEMPLATE_README],
   ["skybound_limits_template_sectors.csv",TEMPLATE_SECTORS],
   ["skybound_limits_template_simple.csv",TEMPLATE_SIMPLE]]),"skybound_limits_templates.zip"));
-$("darkLimit").addEventListener("change",()=>{ DARK=parseFloat($("darkLimit").value); render(); });
+$("darkLimit").addEventListener("change",()=>{ DARK=parseFloat($("darkLimit").value); setShade(SHADE); render(); });
+$("shadeBtn").addEventListener("click",()=>{ setShade(!SHADE); render(); });
+$("sideFold").addEventListener("click",()=>{ setFold(true); render(); });
+$("sideRail").addEventListener("click",()=>{ setFold(false); render(); });
+$("remLink").addEventListener("click",e=>{ e.preventDefault(); $("obsCard").scrollIntoView({behavior:"smooth",block:"start"}); });
 $("prevMon").addEventListener("click",()=>shiftWhen(0,-1));
 $("prevDay").addEventListener("click",()=>shiftWhen(-1,0));
 $("nextDay").addEventListener("click",()=>shiftWhen(1,0));
 $("nextMon").addEventListener("click",()=>shiftWhen(0,1));
 $("nowBtn").addEventListener("click",()=>{ liveMode=true; render(); });
-$("calcBtn").addEventListener("click",()=>{ tgtCommit(); render(); });
 $("reduce").addEventListener("change",render);
-["ra","dec"].forEach(id=>{
-  $(id).addEventListener("change",()=>{ EDITED.add(id);
-    const ra=parseAngle($("ra").value), dec=parseAngle($("dec").value), i=isFinite(ra)&&isFinite(dec)?tgtFind(ra,dec):-1;
-    $("tName").value=i>=0&&TARGETS[i].named?TARGETS[i].name:"";          // the name box says what these coordinates are
-    if(i>=0) EDITED.clear();                                              // back on a listed target
-    else if(EDITED.has("ra")&&EDITED.has("dec")) tgtCommit();               // both typed: a new target
-    render(); });
-  $(id).addEventListener("keydown",e=>{ if(e.key==="Enter"){ tgtCommit(); render(); } }); });
 $("lat").addEventListener("change",()=>{ $("scope").value="custom"; render(); });
 $("lon").addEventListener("change",()=>{ $("scope").value="custom"; render(); });
 $("alt").addEventListener("change",()=>{ $("scope").value="custom"; render(); });
 $("when").addEventListener("change",()=>{ liveMode=false; render(); });
-["ra","dec"].forEach(id=>$(id).addEventListener("keydown",e=>{ if(e.key==="Enter") render(); }));
 $("csvBtn").addEventListener("click",()=>$("csvFile").click());
 $("tgtFile").addEventListener("change",e=>{ const f=e.target.files[0]; e.target.value=""; if(f) tgtLoadFile(f); });
 $("csvFile").addEventListener("change",e=>{ const f=e.target.files[0]; if(!f) return;
@@ -1666,12 +1872,14 @@ function setNight(on){ document.documentElement.classList.toggle("night",on); $(
   try{ localStorage.setItem(NIGHT_STORE,on?"1":"0"); }catch(e){ /* this visit only */ } }
 $("nightBtn").addEventListener("click",()=>{ setNight(!document.documentElement.classList.contains("night")); render(); });
 try{ if(localStorage.getItem(NIGHT_STORE)==="1") setNight(true); }catch(e){ /* none kept */ }
+try{ setShade(localStorage.getItem(SHADE_STORE)!=="0"); setFold(localStorage.getItem(SIDE_STORE)==="folded"); }catch(e){ setShade(true); }
+newHint();
 render();
 </script>
-<script src="js/lookup.js?v=1.4.1"></script>
-<script src="js/fov.js?v=1.4.1"></script>
-<script src="js/hips.js?v=1.4.1"></script>
-<script src="js/engine.js?v=1.4.1"></script>
-<script src="js/field.js?v=1.4.1"></script>
+<script src="js/lookup.js?v=1.5.0"></script>
+<script src="js/fov.js?v=1.5.0"></script>
+<script src="js/hips.js?v=1.5.0"></script>
+<script src="js/engine.js?v=1.5.0"></script>
+<script src="js/field.js?v=1.5.0"></script>
 </body>
 </html>

@@ -348,15 +348,19 @@ const Field = (() => {
   }
 
   async function find() {
-    const text = el("tName").value.trim();
-    if (!text) { nameMsg("", ""); return; }
+    const text = el("tName").value.trim(), raT = el("nRA").value.trim(), decT = el("nDec").value.trim();
+    if (raT || decT) {                   // RA/Dec typed: added as they are, under the name typed (no lookup)
+      st.name = null; st.nameFor = null;
+      if (typeof tgtAddTyped === "function") tgtAddTyped(text, raT, decT);
+      save();
+      return;
+    }
+    if (!text) { nameMsg("", "Type a name to look it up, or RA and Dec to add a position."); return; }
     const xy = splitCoords(text);
-    if (xy) {                            // coordinates, not a name
-      el("ra").value = xy[0]; el("dec").value = xy[1];
-      st.name = null; st.nameFor = null; el("tName").value = "";
-      nameMsg("", "coordinates moved to RA/Dec below");
-      if (typeof tgtCommit === "function") tgtCommit();
-      save(); render();
+    if (xy) {                            // coordinates in the name box: added as a position
+      st.name = null; st.nameFor = null;
+      if (typeof tgtAddTyped === "function") tgtAddTyped("", xy[0], xy[1]);
+      save();
       return;
     }
     // fastest first: a target already in the list, then a name looked up before (no network);
@@ -374,8 +378,8 @@ const Field = (() => {
     const r = k && !again ? Lookup.recall(text) : null;
     if (r) {
       st.recalled = k;
-      useName(text, r.ra, r.dec, `${lookupLabel(r)} <span class="hint">· remembered from ${esc(r.remembered || "an earlier lookup")};
-        press Find again to look it up anew</span>`);
+      useName(text, r.ra, r.dec, `${lookupLabel(r)} <span class="hint">· remembered from ${esc(r.remembered || "an earlier lookup")} ·
+        <a href="#" class="relook" data-name="${esc(text)}">look it up anew</a></span>`);
       return;
     }
     el("tFind").disabled = true;
@@ -384,7 +388,7 @@ const Field = (() => {
       const h = await lookupName(text);
       useName(text, h.ra, h.dec, h.label);
     } catch (e) {
-      if (e.message === "TIMEOUT") nameMsg("bad", "The lookup took too long. Try again, or type RA/Dec below.");
+      if (e.message === "TIMEOUT") nameMsg("bad", "The lookup took too long. Try again, or type RA and Dec.");
       else nameMsg("bad", e.html ? e.message : esc(e.message).replace(/\n\s*/g, "<br>"));
     } finally {
       el("tFind").disabled = false;
@@ -399,6 +403,7 @@ const Field = (() => {
     st.name = text;
     st.nameFor = { ra: el("ra").value, dec: el("dec").value };
     nameMsg("", `<b>${esc(text)}</b> → ${esc(el("ra").value)} ${esc(el("dec").value)} · ${label}`);
+    if (typeof tgtFormClear === "function") tgtFormClear();   // the form is ready for the next target
     save();
     render();
   }
@@ -426,7 +431,7 @@ const Field = (() => {
         if (e.message !== "HELPER_DOWN") throw e;      // it answered: too slow, or it doesn't know the name
       }
     }
-    if (!L) throw new Error(`Name lookup needs the s4field helper: run ${START}, or type RA/Dec below.`);
+    if (!L) throw new Error(`Name lookup needs the s4field helper: run ${START}, or type RA and Dec.`);
     nameMsg("", `looking up <b>${esc(text)}</b> online, from this browser…`);
     try {
       const h = await L.resolve(text, { memo: false });   // the tables again (instant), then GAVO or Sesame
@@ -445,15 +450,6 @@ const Field = (() => {
     catch (e) { return null; }
   }
   const lookupLabel = (h) => `${esc(h.source)}${h.note ? " · " + esc(h.note) : ""}`;
-
-  function coordsEdited() {            // RA/Dec typed by hand: the name no longer applies
-    if (st.name && st.nameFor && (el("ra").value !== st.nameFor.ra || el("dec").value !== st.nameFor.dec)) {
-      st.name = null; st.nameFor = null;
-      el("tName").value = "";
-      nameMsg("", "");
-    }
-    save();
-  }
 
   /* ---- time, airmass, Moon (advanced) -------------------------------------- */
   function bestTime(ctx, cw) {         // highest altitude while dark; else highest at all
@@ -777,8 +773,7 @@ const Field = (() => {
     const t = js.target, s4 = isS4(), fov = st.fov, ranked = !!js.ranked, blank = !!t.blank;
     const cfg = FoV.settingsOf(fov), band = ranked ? js.settings.band : cfg.band, p = js.pointing;
     const f2 = (x) => (x == null || !isFinite(x) ? "—" : x.toFixed(2));
-    const inList = typeof TARGETS !== "undefined" && TARGETS.some((x) => x.name === js._label);
-    const tSel = inList ? `<select class="cd-tsel" id="fTargetSum" aria-label="target of this field" title="another target: its field">${tgtOptions()}</select>` : "";
+    const tSel = "";                   // the target is chosen in the sidebar's list only
     const targetC = `${sexa(t.ra, true)} ${sexa(t.dec, false)}`;
     const copyBtn = (txt, id) => `<button type="button" class="copy-btn" ${id ? `id="${id}"` : ""} data-copy="${esc(txt)}" title="copy">copy</button>`;
     const tname = js._label || (blank && !t.nostar ? "position" : "target");
@@ -786,7 +781,7 @@ const Field = (() => {
     const offNote = !ranked ? (s4 ? "geometry only: no comparison stars without the helper" : "drag the field to move it")
       : p.fixed ? `your pointing${rec ? ` · recommended ${sgn(rec.offset_ra_cosdec_arcsec)}″, ${sgn(rec.offset_dec_arcsec)}″ (η ${f2(rec.eta)})` : ""}`
       : blank ? "field centred on the position" : "move the field centre from the target";
-    const tSmall = t.nostar ? "from RA/Dec (no star list)" : blank ? "no Gaia star here"
+    const tSmall = t.nostar ? "the target's RA/Dec (no star list)" : blank ? "no Gaia star here"
       : `G ${t.G.toFixed(2)}${ranked && t.mag != null && band !== "G" ? ` · ${band} ${t.mag.toFixed(2)}` : ""} · Gaia DR3 ${esc(t.source_id)}`;
     const nComp = ranked ? js.comparisons.length : 0;
     let h = `<div class="fld-offset">
@@ -794,7 +789,7 @@ const Field = (() => {
           <span class="cd-value" id="fOffVal"></span><small${ranked && p.fixed ? ' class="manual"' : ""}>${offNote}</small></div>
         <div class="cd-item"><span class="cd-label">Field centre</span>
           <span class="cd-value cd-coord" id="fCentreVal"></span>
-          <small>RA, Dec (${t.nostar ? "from the RA/Dec above" : `ICRS, epoch ${t.epoch.toFixed(1)}`}) ${copyBtn("", "fCentreCopy")}</small></div>
+          <small>RA, Dec (${t.nostar ? "the target's position" : `ICRS, epoch ${t.epoch.toFixed(1)}`}) ${copyBtn("", "fCentreCopy")}</small></div>
         <div class="cd-item">${tSel || `<span class="cd-label">${esc(tname)}</span>`}
           <span class="cd-value cd-coord">${esc(targetC)}</span><small>${tSmall} ${copyBtn(targetC)}</small></div>`;
     if (ranked && !blank)
@@ -921,9 +916,7 @@ const Field = (() => {
       : `<small>${blank ? "field centred on the position" : "move the field centre from the target"}</small>`;
     const fieldC = `${sexa(p.ra, true)} ${sexa(p.dec, false)}`, targetC = `${sexa(t.ra, true)} ${sexa(t.dec, false)}`;
     const tname = js._label || (blank ? "position" : "target");
-    // a target of the list: its label is a list of all of them, to switch without scrolling up
-    const inList = typeof TARGETS !== "undefined" && TARGETS.some((x) => x.name === js._label);
-    const tSel = inList ? `<select class="cd-tsel" id="fTargetSum" aria-label="target of this field" title="another target: its field">${tgtOptions()}</select>` : "";
+    const tSel = "";                   // the target is chosen in the sidebar's list only
     const copyBtn = (txt) => `<button type="button" class="copy-btn" data-copy="${esc(txt)}" title="copy">copy</button>`;
     el("fSummary").innerHTML = `<div class="fld-offset">
         <div class="cd-item"><span class="cd-label">TCSPD precise offset${p.fixed ? " · manual" : ""}</span>
@@ -1983,8 +1976,7 @@ const Field = (() => {
     el("fOut").hidden = false;
     el("fOut").classList.add("mos");
     st.fo = mos.off;
-    const inList = typeof TARGETS !== "undefined" && TARGETS.some((x) => x.name === js._label);
-    const tSel = inList ? `<select class="cd-tsel" id="fTargetSum" aria-label="target: the mosaic's centre" title="another target: its mosaic">${tgtOptions()}</select>` : "";
+    const tSel = "";                   // the target is chosen in the sidebar's list only
     const copyBtn = (id) => `<button type="button" class="copy-btn" id="${id}" data-copy="" title="copy">copy</button>`;
     el("fSummary").innerHTML = `<div class="fld-offset">
         <div class="cd-item"><span class="cd-label">Mosaic centre</span>
@@ -2494,21 +2486,23 @@ ${res.join("\n")}
   /* ---- wiring -------------------------------------------------------------- */
   function init() {
     el("tFind").addEventListener("click", find);
-    el("tName").addEventListener("keydown", (e) => { if (e.key === "Enter") find(); });
+    for (const id of ["tName", "nRA", "nDec"]) el(id).addEventListener("keydown", (e) => { if (e.key === "Enter") find(); });
+    el("tMsg").addEventListener("click", (e) => {     // a remembered answer: look the name up anew
+      const a = e.target.closest(".relook");
+      if (!a) return;
+      e.preventDefault();
+      el("tName").value = a.dataset.name;
+      if (typeof Lookup !== "undefined") st.recalled = Lookup.key(a.dataset.name);
+      if (typeof newHint === "function") newHint();
+      find();
+    });
     // the reference tables come first without the helper: fetch them while the name is typed
     el("tName").addEventListener("focus", () => {
       if (typeof Lookup !== "undefined" && (useEngine() || !(st.helperPref ?? helperOn()))) Lookup.loadIndex();
     });
-    for (const id of ["ra", "dec"]) el(id).addEventListener("change", coordsEdited);
     el("scope").addEventListener("change", save);
     el("fGo").addEventListener("click", () => {
       if (typeof tgtCommit === "function" && typeof ACTIVE !== "undefined" && ACTIVE < 0 && tgtCommit()) render();
-      compute(false);
-    });
-    el("fTarget").addEventListener("change", () => {     // another target of the list: its field
-      const i = parseInt(el("fTarget").value, 10);
-      if (!(i >= 0) || typeof tgtUse !== "function") return;
-      tgtUse(i);
       compute(false);
     });
     el("fTabBasic").addEventListener("click", () => setTab("basic"));
@@ -2535,13 +2529,6 @@ ${res.join("\n")}
     sv.value = skySurvey();
     sv.addEventListener("change", () => setSurvey(sv.value));
     el("fReset").addEventListener("click", backToRecommended);
-    el("fSummary").addEventListener("change", (ev) => {     // the target list in the summary bar
-      if (ev.target.id !== "fTargetSum") return;
-      const i = parseInt(ev.target.value, 10);
-      if (!(i >= 0)) return;
-      tgtUse(i);
-      compute(false);
-    });
     el("fSummary").addEventListener("click", async (ev) => {
       const c = ev.target.closest(".copy-btn");
       if (c) {

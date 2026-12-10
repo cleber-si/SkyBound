@@ -1045,7 +1045,7 @@ class TestServe(unittest.TestCase):
         self.assertIn(b"SkyBound", body)
         code, ctype, _ = self.raw("/js/field.js")
         self.assertEqual((code, ctype.split(";")[0]), (200, "text/javascript"))
-        self.assertEqual(self.raw("/js/field.js?v=1.4.1")[0], 200)          # the page asks with ?v=
+        self.assertEqual(self.raw("/js/field.js?v=1.5.0")[0], 200)          # the page asks with ?v=
         # nothing outside the folder, no hidden files, no unknown types
         for bad in ("/../../etc/passwd", "/%2e%2e/%2e%2e/etc/passwd", "/.git/config", "/s4field/s4field.pyc"):
             self.assertEqual(self.raw(bad)[0], 404, bad)
@@ -1326,6 +1326,28 @@ class TestLimitTemplates(unittest.TestCase):
         readme = re.search(r"TEMPLATE_README=`([^`]*)`", page).group(1)
         for word in ("skybound_limits_template_sectors.csv", "skybound_limits_template_simple.csv", "#", "dot"):
             self.assertIn(word, readme)
+
+
+class TestPageLayout(unittest.TestCase):
+    # v1.5.0: the target is chosen in the sidebar's list only; RA/Dec of the selected target are hidden
+    def test_one_target_selector(self):
+        import re
+        root = F.site_root()
+        if root is None:
+            self.skipTest("s4field.py is not inside a SkyBound folder")
+        with open(os.path.join(root, "index.html"), encoding="utf-8") as f:
+            page = f.read()
+        with open(os.path.join(root, "js", "field.js"), encoding="utf-8") as f:
+            field = f.read()
+        for gone in ('id="fTarget"', "fTargetSum", "calcBtn", "tgtAddBtn"):
+            self.assertNotIn(gone, page + field, gone)
+        self.assertRegex(page, r'<input type="hidden" id="ra">')
+        self.assertRegex(page, r'<input type="hidden" id="dec">')
+        for part in ("newTgt", "tgtList", "dateBox", "statusBox", "obsRem", "miniBar", "shadeBtn", "sideFold"):
+            self.assertIn(f'id="{part}"', page, part)
+        # the observatory card is the first card of the main column
+        main = page[page.index("<main>"):]
+        self.assertLess(main.index('id="obsCard"'), main.index("<h2>Visibility"))
 
 
 class TestPageVersion(unittest.TestCase):
