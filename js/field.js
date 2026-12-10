@@ -576,6 +576,7 @@ const Field = (() => {
     showError("");
     try {
       const js = await cached("/api/field?" + key);
+      if (st.mode !== "field") return;   // switched to the mosaic meanwhile
       const noAt = new URLSearchParams(key); noAt.delete("at");
       const recKey = noAt.toString();
       if (!js.pointing.fixed) { st.rec = js; st.recKey = key; }
@@ -586,6 +587,7 @@ const Field = (() => {
       draw(js, q);
       ping();
     } catch (e) {
+      if (st.mode !== "field") return;   // switched to the mosaic meanwhile
       if (st.js && st.lastTarget !== fieldTarget()) {   // the field on screen is another target's:
         el("fOut").hidden = true; st.js = null; st.key = null;   // hide it (and let its target compute
                                                                     // again), but keep following the selection
@@ -698,6 +700,7 @@ const Field = (() => {
       let js;
       try {
         js = genericFrom(await fieldFov(p));
+        if (st.mode !== "field") return;   // switched to the mosaic meanwhile
         if (!js.pointing.fixed) { st.rec = js; st.recKey = key; }
         else {                             // keep "recommended" in step with the settings
           const r = new URLSearchParams(p);
@@ -1033,7 +1036,7 @@ const Field = (() => {
   // view half-widths: SPARC4's fixed ones; a loaded FoV's from its size
   function presetHalf(name) {
     if (st.js && st.js.mosaic) {          // the turned mosaic's extent on the sky
-      const T = mosaicT(), a = mosPA() * D2R, c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a));
+      const T = mosaicT(), a = mosPaNow() * D2R, c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a));
       return Math.max(T.width * c + T.height * s, T.width * s + T.height * c) * 0.56 + 10;
     }
     if (!(st.js && st.js.generic) || isS4()) return PRESET[name];
@@ -1900,6 +1903,7 @@ const Field = (() => {
     let v = null;
     try { v = JSON.parse(localStorage.getItem(STORE) || "null"); } catch (e) { v = null; }
     if (!v) return;
+    if (v.view === "mosaic") st.mode = "mosaic";       // first: choosing the telescope below redraws the page
     if (v.scope && v.scope !== "custom" && [...el("scope").options].some((o) => o.value === v.scope)) {
       el("scope").value = v.scope;
       applyScope();
@@ -1910,7 +1914,6 @@ const Field = (() => {
     if (typeof v.filtAll === "boolean") el("fFiltAll").checked = v.filtAll;
     if (Array.isArray(v.filt)) for (const c of document.querySelectorAll(".fFilt")) c.checked = !v.filt.includes(c.value);
     if (v.tab === "advanced") setTab("advanced", true);
-    if (v.view === "mosaic") st.mode = "mosaic";
   }
 
   /* ---- SkyBound calls this after every render ------------------------------ */
@@ -1928,7 +1931,11 @@ const Field = (() => {
     done: { name: "observed and reduced", fill: "rgba(74,222,128,.38)", stroke: "#4ade80", doc: "#9be59b" },
     redo: { name: "to redo", fill: "rgba(248,113,113,.40)", stroke: "#f87171", doc: "#f4a3a3" },
   };
-  const mos = { key: null, cols: 3, rows: 3, ov: 15, off: { e: 0, n: 0 }, status: {} };
+  const mos = { key: null, cols: 3, rows: 3, ov: 15, off: { e: 0, n: 0 }, status: {}, custom: null };
+  // An imported mosaic (mos.custom): its tiles stay where the file put them, as offsets [arcsec E, N]
+  // from the mosaic centre; each is drawn as a w x h rectangle [arcsec] turned to pa, and the
+  // overlap follows from the positions and that size.
+  //   { tiles: [{label, e, n, order, col, row}], w, h, pa, regular, cols, rows, sx, sy, src, note }
   function mosAll() { try { return JSON.parse(localStorage.getItem(MOS_STORE) || "{}") || {}; } catch (e) { return {}; } }
   function mosLoad(key) {
     const m = mosAll()[key] || {};
@@ -1938,16 +1945,41 @@ const Field = (() => {
     mos.ov = isFinite(m.ov) ? Math.min(90, Math.max(-100, +m.ov)) : 15;
     mos.off = m.off && isFinite(m.off.e) && isFinite(m.off.n) ? { e: +m.off.e, n: +m.off.n } : { e: 0, n: 0 };
     mos.status = m.status && typeof m.status === "object" ? { ...m.status } : {};
+    mos.custom = m.custom && Array.isArray(m.custom.tiles) && m.custom.tiles.length ? m.custom : null;
     st.fo = mos.off;
   }
   function mosSave() {
     if (!mos.key) return;
     const all = mosAll();
-    all[mos.key] = { cols: mos.cols, rows: mos.rows, ov: mos.ov, off: mos.off, status: mos.status, saved: new Date().toISOString() };
+    all[mos.key] = { cols: mos.cols, rows: mos.rows, ov: mos.ov, off: mos.off, status: mos.status, custom: mos.custom, saved: new Date().toISOString() };
     try { localStorage.setItem(MOS_STORE, JSON.stringify(all)); } catch (e) { /* storage unavailable */ }
   }
   const mosPA = () => (isS4() ? 0 : st.fpa);
-  const mosaicT = () => FoV.tiles(st.fov, mos.cols, mos.rows, mos.ov, mosPA());
+  const mosaicT = () => (mos.custom ? customT() : FoV.tiles(st.fov, mos.cols, mos.rows, mos.ov, mosPA()));
+  // the imported tiles in the shape mosaicT gives: the extent is the tiles' rectangles in the grid's frame
+  function customT() {
+    const C = mos.custom;
+    let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity;
+    for (const t of C.tiles) { const [x, y] = FoV.rot(t.e, t.n, -C.pa); a = Math.min(a, x); b = Math.min(b, y); c = Math.max(c, x); d = Math.max(d, y); }
+    return { tiles: C.tiles, box: { w: C.w, h: C.h, cx: 0, cy: 0 }, sx: C.sx || 0, sy: C.sy || 0, width: c - a + C.w, height: d - b + C.h };
+  }
+  const mosPaNow = () => (mos.custom ? mos.custom.pa : mosPA());
+  // the shapes drawn for each tile (around its pointing), and the science area's centre from it
+  function mosShapes() {
+    if (!mos.custom) return FoV.place(st.fov, mosPA(), null).science;
+    const C = mos.custom;
+    return [{ shape: "polygon", pts: [[1, 1], [-1, 1], [-1, -1], [1, -1]].map(([x, y]) => FoV.rot(x * C.w / 2, y * C.h / 2, C.pa)) }];
+  }
+  const mosBoxOff = () => (mos.custom ? [0, 0] : FoV.rot(FoV.scienceBox(st.fov).cx, FoV.scienceBox(st.fov).cy, mosPA()));
+  const mosGrid = () => (mos.custom ? (mos.custom.regular ? [mos.custom.cols, mos.custom.rows] : null) : [mos.cols, mos.rows]);
+  // the imported overlap along each axis [%], from the step and the tile size (null: one tile along it)
+  const impOv = () => { const C = mos.custom; return [C.sx ? 100 * (1 - C.sx / C.w) : null, C.sy ? 100 * (1 - C.sy / C.h) : null]; };
+  function mosDesc() {                 // one line about the mosaic, for exports
+    if (!mos.custom) return `${st.fov.name}, ${mos.cols} x ${mos.rows} tiles, overlap ${mos.ov}%, PA ${mosPA()} deg (east of north)`;
+    const C = mos.custom, [oe, on] = impOv(), f = (x) => (x == null ? "-" : x.toFixed(1) + "%");
+    return `imported (${C.src || "positions"}), ${C.tiles.length} tiles ${C.regular ? `${C.cols} x ${C.rows}` : "at fixed positions (not a regular grid)"}, `
+      + `tile ${C.w.toFixed(1)}" x ${C.h.toFixed(1)}", PA ${C.pa.toFixed(1)} deg${C.regular ? `, overlap E-W ${f(oe)}, N-S ${f(on)}` : ""}`;
+  }
   // a tile's centre on the sky [deg]: the target's tangent plane, offset by the mosaic and the tile
   function tileRaDec(t) {
     const tg = st.js.target;
@@ -1989,7 +2021,7 @@ const Field = (() => {
       </div>`;
     const B = FoV.scienceBox(fov), am = (x) => (x >= 120 ? (x / 60).toFixed(2) + "′" : x.toFixed(1) + "″");
     el("fMeta").innerHTML = `<div class="fld-meta"><b>${esc(fov.name)}</b>: each tile is its science area, ${am(B.w)} × ${am(B.h)}`
-      + `${isS4() ? " (the area all four channels share)" : ""}, at PA <span id="fMosPA">${mosPA()}</span>°. Columns A, B, … run from East to West, rows 1, 2, … from`
+      + `${isS4() ? " (the area all four channels share)" : ""}, at PA <span id="fMosPA">${mosPaNow()}</span>°. Columns A, B, … run from East to West, rows 1, 2, … from`
       + ` North to South; click a tile, here or on the sky, to change its status. Coordinates are J2000, like the target's, on the`
       + ` tangent plane around it.</div>`;
     el("fError").innerHTML = ""; el("fNotes").innerHTML = ""; el("fReport").textContent = "";
@@ -2002,7 +2034,15 @@ const Field = (() => {
   }
 
   // the size inputs follow the grid (and the grid follows a size typed in arcmin)
+  const MOS_INTRO_IMP = "These tiles are where the loaded file put them (centres as given). Set their size and PA above: the "
+    + "overlap follows. Drag the mosaic on the sky to move it, click a tile (or a cell of the table) to change its status, and copy "
+    + "the table into the observing log. <b>regular grid</b> goes back to this instrument's own tiling.";
   function mosControls() {
+    el("fMosRow").classList.toggle("imp", !!mos.custom);
+    const intro = el("fMosIntro");
+    if (intro._grid == null) intro._grid = intro.innerHTML;
+    intro.innerHTML = mos.custom ? MOS_INTRO_IMP : intro._grid;
+    if (mos.custom) { impControls(); return; }
     const T = mosaicT();
     el("fMosCols").value = mos.cols; el("fMosRows").value = mos.rows; el("fMosOv").value = mos.ov;
     if (document.activeElement !== el("fMosW")) el("fMosW").value = (T.width / 60).toFixed(1);
@@ -2039,21 +2079,21 @@ const Field = (() => {
 
   function redrawMosaic() {
     const js = st.js, v = st.v, half = v.half, fs = half * 0.042, svg = el("fSvg");
-    const pa = mosPA(), T = mosaicT(), P = FoV.place(st.fov, pa, null);
+    const T = mosaicT(), shapes = mosShapes();
     const fx = -st.fo.e, fy = -st.fo.n, out = [];
     const pts = (rg) => rg.pts.map(([e, n]) => `${(-e).toFixed(2)},${(-n).toFixed(2)}`).join(" ");
-    out.push(`<defs><g id="mosTile">${P.science.map((rg) => (rg.shape === "circle"
+    out.push(`<defs><g id="mosTile">${shapes.map((rg) => (rg.shape === "circle"
       ? `<circle cx="${-rg.c[0]}" cy="${-rg.c[1]}" r="${rg.r}" ${NS}/>` : `<polygon points="${pts(rg)}" ${NS}/>`)).join("")}</g></defs>`);
     out.push(`<g transform="translate(${fx} ${fy})">`);
     for (const t of T.tiles) {
       const s = MOS[mos.status[t.label] || "todo"];
-      out.push(`<use href="#mosTile" class="drag-field" data-drag="mosaic" data-tile="${t.label}" transform="translate(${(-t.e).toFixed(2)} ${(-t.n).toFixed(2)})" fill="${s.fill}" stroke="${s.stroke}" stroke-width="1.2"><title>${t.label} · ${s.name} · click to change it, drag to move the mosaic</title></use>`);
+      out.push(`<use href="#mosTile" class="drag-field" data-drag="mosaic" data-tile="${esc(t.label)}" transform="translate(${(-t.e).toFixed(2)} ${(-t.n).toFixed(2)})" fill="${s.fill}" stroke="${s.stroke}" stroke-width="1.2"><title>${esc(t.label)} · ${s.name} · click to change it, drag to move the mosaic</title></use>`);
     }
-    const [bx, by] = FoV.rot(T.box.cx, T.box.cy, pa), tile = Math.min(T.box.w, T.box.h);
+    const [bx, by] = mosBoxOff(), tile = Math.min(T.box.w, T.box.h);
     const lf = Math.min(fs * 1.05, tile * 0.16);
     if (tile / (2 * half) > 0.035)                 // labels only while the tiles are big enough to hold them
       for (const t of T.tiles)
-        out.push(`<text x="${-(t.e + bx)}" y="${-(t.n + by)}" font-size="${lf}" font-weight="700" fill="#fff" text-anchor="middle" dominant-baseline="central" paint-order="stroke" stroke="#0b1424" stroke-width="${lf * 0.14}" pointer-events="none">${t.label}</text>`);
+        out.push(`<text x="${-(t.e + bx)}" y="${-(t.n + by)}" font-size="${lf}" font-weight="700" fill="#fff" text-anchor="middle" dominant-baseline="central" paint-order="stroke" stroke="#0b1424" stroke-width="${lf * 0.14}" pointer-events="none">${esc(t.label)}</text>`);
     const c = fs * 0.5;                              // the mosaic's centre
     out.push(`<g stroke="#E2A123" stroke-width="1.4" pointer-events="none"><line ${NS} x1="${-c}" y1="0" x2="${c}" y2="0"/><line ${NS} x1="0" y1="${-c}" x2="0" y2="${c}"/></g>`);
     out.push("</g>");
@@ -2079,10 +2119,15 @@ const Field = (() => {
     el("fMosCentre").textContent = cen; el("fMosCentreCopy").setAttribute("data-copy", cen);
     el("fOffVal").textContent = fmtOff();
     el("fMosN").textContent = String(T.tiles.length);
-    el("fMosNNote").textContent = `${mos.cols} × ${mos.rows} · serpentine from A1`;
+    const C = mos.custom, f1 = (x) => (x == null ? "—" : x.toFixed(1) + "%");
+    el("fMosNNote").textContent = !C ? `${mos.cols} × ${mos.rows} · serpentine from A1`
+      : C.regular ? `${C.cols} × ${C.rows} · imported` : "imported · fixed positions";
     el("fMosSize").textContent = `${(T.width / 60).toFixed(1)}′ × ${(T.height / 60).toFixed(1)}′`;
-    el("fMosStep").textContent = `step ${T.sx.toFixed(1)}″ × ${T.sy.toFixed(1)}″ · overlap ${mos.ov}%`;
-    if (el("fMosPA")) el("fMosPA").textContent = String(mosPA());
+    if (!C) el("fMosStep").textContent = `step ${T.sx.toFixed(1)}″ × ${T.sy.toFixed(1)}″ · overlap ${mos.ov}%`;
+    else { const [oe, on] = impOv();
+      el("fMosStep").textContent = C.regular ? `step ${(C.sx || 0).toFixed(1)}″ × ${(C.sy || 0).toFixed(1)}″ · overlap E–W ${f1(oe)}, N–S ${f1(on)}`
+        : "not a regular grid: overlaps vary"; }
+    if (el("fMosPA")) el("fMosPA").textContent = String(+mosPaNow().toFixed(1));
     const cnt = {};
     for (const t of T.tiles) { const s = mos.status[t.label] || "todo"; cnt[s] = (cnt[s] || 0) + 1; }
     el("fMosDone").textContent = `${(cnt.done || 0) + (cnt.observed || 0)} / ${T.tiles.length}`;
@@ -2100,16 +2145,27 @@ const Field = (() => {
   }
 
   // the table, as AstroMosaic gives it (and as it goes into the observing log)
+  // the tile at column i, row j of a grid (an imported grid keeps its own labels)
+  function tileAt(T, i, j) {
+    if (!mos.custom) return T.tiles[j * mos.cols + i];
+    return T.tiles.find((t) => t.col === i && t.row === j);
+  }
   function mosTable(T) {
-    let h = `<tr><th></th>${Array.from({ length: mos.cols }, (_, i) => `<th>${FoV.colName(i)}</th>`).join("")}</tr>`;
-    for (let j = 0; j < mos.rows; j++) {
-      h += `<tr><th>${j + 1}</th>`;
-      for (let i = 0; i < mos.cols; i++) {
-        const t = T.tiles[j * mos.cols + i], [ra, dec] = tileRaDec(t), s = mos.status[t.label] || "todo";
-        h += `<td data-tile="${t.label}" class="mos-${s}" title="${t.label} · ${MOS[s].name} · #${t.order} in the serpentine order · click to change">`
-          + `${fmtRA(ra)}<br>${fmtDec(dec)}</td>`;
+    const G = mosGrid();
+    const cell = (t) => { const [ra, dec] = tileRaDec(t), s = mos.status[t.label] || "todo";
+      return `<td data-tile="${esc(t.label)}" class="mos-${s}" title="${esc(t.label)} · ${MOS[s].name} · #${t.order} in the observing order · click to change">`
+        + `${fmtRA(ra)}<br>${fmtDec(dec)}</td>`; };
+    let h;
+    if (G) {
+      h = `<tr><th></th>${Array.from({ length: G[0] }, (_, i) => `<th>${FoV.colName(i)}</th>`).join("")}</tr>`;
+      for (let j = 0; j < G[1]; j++) {
+        h += `<tr><th>${j + 1}</th>`;
+        for (let i = 0; i < G[0]; i++) { const t = tileAt(T, i, j); h += t ? cell(t) : "<td></td>"; }
+        h += "</tr>";
       }
-      h += "</tr>";
+    } else {
+      h = "<tr><th>tile</th><th>RA, Dec (J2000)</th></tr>"
+        + T.tiles.slice().sort((a, b) => a.order - b.order).map((t) => `<tr><th>${esc(t.label)}</th>${cell(t)}</tr>`).join("");
     }
     el("fTable").innerHTML = h;
     el("fTable").classList.add("mos-grid");
@@ -2119,9 +2175,319 @@ const Field = (() => {
           <button class="btn-ghost btn-sm" id="fMosCsv" type="button">CSV</button>
           <button class="btn-ghost btn-sm" id="fMosAladin" type="button" title="Aladin: File → Load instrument FoV, then put it at the mosaic centre">Aladin FoV</button>
           <button class="btn-ghost btn-sm" id="fMosDs9" type="button" title="DS9 / Aladin regions, fk5">DS9 regions</button>
+          <button class="btn-ghost btn-sm" id="fMosJson" type="button" title="the whole mosaic, statuses included, as SkyBound reads it back">JSON</button>
           <button class="btn-ghost btn-sm" id="fMosClear" type="button">Clear statuses</button>
-          <span class="note" id="fMosMsg"></span></div>`;
+          <button class="btn-ghost btn-sm" id="fMosLoad" type="button" title="a mosaic from a file: SkyBound's JSON or CSV, a table of centres, DS9 regions or an Aladin FoV">Load mosaic…</button>
+          <button class="btn-ghost btn-sm" id="fMosPasteBtn" type="button" title="paste a table of tile centres (as Copy table gives it, or any list of RA, Dec)">Paste…</button>
+          <input type="file" id="fMosFile" accept=".json,.csv,.tsv,.txt,.reg,.xml,.vot" hidden>
+          <span class="note" id="fMosMsg"></span></div>
+        <div class="mos-paste" id="fMosPaste" hidden>
+          <textarea id="fMosPasteText" spellcheck="false" placeholder="paste here: the table from Copy table, or one tile per line (name, RA, Dec)"></textarea>
+          <div><button class="btn-primary btn-sm" id="fMosPasteUse" type="button">Use these tiles</button>
+            <button class="btn-ghost btn-sm" id="fMosPasteNo" type="button">Cancel</button>
+            <span class="note">RA in hours (or degrees), Dec in degrees, J2000. The tiles stay where these centres put them.</span></div>
+        </div>`;
     }
+  }
+
+  /* ---- loading a mosaic: SkyBound's JSON or CSV, a pasted table, DS9 regions, an Aladin FoV ---- */
+  // gnomonic offsets [arcsec E, N] of (ra, dec) from (ra0, dec0) [deg]: the inverse of FoV.fromTangent
+  function toTangent(ra, dec, ra0, dec0) {
+    const a = (ra - ra0) * D2R, d = dec * D2R, d0 = dec0 * D2R;
+    const c = Math.sin(d0) * Math.sin(d) + Math.cos(d0) * Math.cos(d) * Math.cos(a);
+    return [Math.cos(d) * Math.sin(a) / c * 206264.806, (Math.cos(d0) * Math.sin(d) - Math.sin(d0) * Math.cos(d) * Math.cos(a)) / c * 206264.806];
+  }
+  function meanSky(pts) {                 // the mean direction of [ra, dec] points [deg]
+    let x = 0, y = 0, z = 0;
+    for (const [ra, dec] of pts) { const a = ra * D2R, d = dec * D2R; x += Math.cos(d) * Math.cos(a); y += Math.cos(d) * Math.sin(a); z += Math.sin(d); }
+    return [((Math.atan2(y, x) / D2R) % 360 + 360) % 360, Math.atan2(z, Math.hypot(x, y)) / D2R];
+  }
+  const colIndex = (s) => { let n = 0; for (const ch of String(s).toUpperCase()) n = n * 26 + ch.charCodeAt(0) - 64; return n - 1; };
+  // "03 52 30.00 -28 25 00.0", "03:52:30 -28:25:00", "58.125 -28.4167" -> [ra, dec] deg (RA in hours unless degrees)
+  function pairOf(cell) {
+    const s = String(cell).trim().replace(/[hdm°'"]/g, " ").replace(/,/g, " ").replace(/\s+/g, " ");
+    let m = s.match(/^(\d{1,2}[ :]\d{1,2}[ :]\d{1,2}(?:\.\d*)?) ([+-−]?\d{1,2}[ :]\d{1,2}[ :]\d{1,2}(?:\.\d*)?)$/);
+    if (m) return [parseAngle(m[1]) * 15, parseAngle(m[2].replace("−", "-"))];
+    m = s.match(/^(\d+(?:\.\d+)?) ([+-−]?\d+(?:\.\d+)?)$/);
+    if (m) { const a = +m[1]; return [a > 24 ? a : a * 15, +m[2].replace("−", "-")]; }
+    return null;
+  }
+  // every "RA Dec" pair in a text, in order (a table copied from a document, its cells broken up)
+  function pairsIn(text) {
+    const re = /(\d{1,2}[ :]\d{1,2}[ :]\d{1,2}(?:\.\d+)?)\s+([+-−]\d{1,2}[ :]\d{1,2}[ :]\d{1,2}(?:\.\d+)?)/g, out = [];
+    let m; while ((m = re.exec(text))) out.push([parseAngle(m[1]) * 15, parseAngle(m[2].replace("−", "-"))]);
+    return out;
+  }
+  // SkyBound's own line about a mosaic: "<instrument>, C x R tiles, overlap O%, PA P deg"
+  function sbDesc(text) {
+    const m = String(text).match(/SkyBound mosaic: (.*?), (\d+) x (\d+) tiles, overlap (-?[\d.]+)%, PA (-?[\d.]+) deg/);
+    return m ? { fovName: m[1], grid: { cols: +m[2], rows: +m[3], overlap: +m[4] }, pa: +m[5] } : {};
+  }
+  function parseMosaic(text, src) {
+    const t = String(text).replace(/^﻿/, "");
+    if (t.trimStart()[0] === "{") return parseMosJson(t, src);
+    if (/<VOTABLE|<RESOURCE/i.test(t)) return parseMosXml(t, src);
+    if (/^\s*#?\s*(polygon|box|circle)\s*\(/im.test(t)) return parseMosReg(t, src);
+    return parseMosCsv(t, src) || parseMosGrid(t, src) || parseMosList(t, src);
+  }
+  function parseMosJson(t, src) {
+    let o; try { o = JSON.parse(t); } catch (e) { throw new Error("This JSON can't be read: " + e.message); }
+    if (o.format !== "skybound-mosaic" || !Array.isArray(o.tiles)) throw new Error("This JSON is not a SkyBound mosaic (its format should be \"skybound-mosaic\").");
+    const tiles = o.tiles.filter((x) => isFinite(x.ra) && isFinite(x.dec)).map((x, k) => ({ label: String(x.label || k + 1), ra: +x.ra, dec: +x.dec,
+      status: x.status, order: +x.order || k + 1, col: Number.isInteger(x.col) ? x.col : undefined, row: Number.isInteger(x.row) ? x.row : undefined }));
+    return { kind: "json", src, tiles, fovName: o.instrument && o.instrument.name, grid: o.grid || null,
+             w: o.tile && +o.tile.w, h: o.tile && +o.tile.h, pa: isFinite(o.pa) ? +o.pa : null, target: o.target || null };
+  }
+  function parseMosCsv(t, src) {
+    const lines = t.split(/\r?\n/), comm = lines.filter((l) => l.trim().startsWith("#")).join("\n");
+    const rows = lines.filter((l) => l.trim() && !l.trim().startsWith("#"));
+    if (!rows.length) return null;
+    const head = rows[0].split(",").map((x) => x.trim().toLowerCase());
+    const c = (n) => head.indexOf(n);
+    if (c("ra_deg") < 0 || c("dec_deg") < 0) return null;
+    const tiles = rows.slice(1).map((l) => l.split(",").map((x) => x.trim())).filter((r) => isFinite(+r[c("ra_deg")]) && r[c("ra_deg")] !== "")
+      .map((r, k) => ({ label: c("tile") >= 0 ? r[c("tile")].replace(/^"|"$/g, "") : String(k + 1), ra: +r[c("ra_deg")], dec: +r[c("dec_deg")],
+        order: c("order") >= 0 ? +r[c("order")] : k + 1, status: c("status") >= 0 ? r[c("status")] : undefined,
+        col: c("column") >= 0 && /^[A-Z]+$/i.test(r[c("column")]) ? colIndex(r[c("column")]) : undefined,
+        row: c("row") >= 0 && /^\d+$/.test(r[c("row")]) ? +r[c("row")] - 1 : undefined }));
+    const D = sbDesc(comm);
+    let grid = D.grid || null, fovName = D.fovName, w, h, pa = D.pa != null ? D.pa : null, m;
+    if ((m = comm.match(/tile = science area ([\d.]+)" x ([\d.]+)"/)) || (m = comm.match(/tile ([\d.]+)" x ([\d.]+)"/))) { w = +m[1]; h = +m[2]; }
+    if (pa == null && (m = comm.match(/PA (-?[\d.]+) deg/))) pa = +m[1];
+    return { kind: "csv", src, tiles, grid, fovName, w, h, pa };
+  }
+  function parseMosGrid(t, src) {                  // Copy table: a header of column letters, a row number and "RA Dec" per cell
+    const lines = t.split(/\r?\n/).filter((l) => l.trim());
+    if (lines.length < 2) return null;
+    const head = lines[0].split("\t");
+    if (head[0].trim() !== "" || head.length < 2 || !head.slice(1).every((x) => /^[A-Z]{1,2}$/.test(x.trim()))) return null;
+    const tiles = [];
+    for (const l of lines.slice(1)) {
+      const cells = l.split("\t"), r = cells[0].trim();
+      if (!/^\d+$/.test(r)) return null;
+      cells.slice(1).forEach((cv, k) => { const p = cv.trim() && pairOf(cv); if (p && head[k + 1])
+        tiles.push({ label: head[k + 1].trim() + r, ra: p[0], dec: p[1], col: colIndex(head[k + 1].trim()), row: +r - 1 }); });
+    }
+    return tiles.length ? { kind: "grid", src, tiles } : null;
+  }
+  function parseMosList(t, src) {                  // one tile per line (name, RA, Dec), or any RA Dec pairs in the text
+    let tiles = [];
+    if (typeof parseTargetFile === "function")
+      tiles = parseTargetFile(t).filter((x) => isFinite(x.raH)).map((x, k) => ({ label: x.name || String(k + 1), ra: x.raH * 15, dec: x.dec_ }));
+    if (!tiles.length) tiles = pairsIn(t).map(([ra, dec], k) => ({ label: String(k + 1), ra, dec }));
+    if (!tiles.length) throw new Error("No tile centres found: give one tile per line (name, RA, Dec), or the table from Copy table.");
+    return { kind: "list", src, tiles };
+  }
+  // the centre of the box around [ra, dec] points, in the frame turned to pa (a tile's science area)
+  function boxCentre(pts, pa) {
+    const m = meanSky(pts), r = pts.map(([ra, dec]) => FoV.rot(...toTangent(ra, dec, m[0], m[1]), -pa));
+    const xs = r.map((q) => q[0]), ys = r.map((q) => q[1]);
+    return FoV.fromTangent(...FoV.rot((Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2, pa), m[0], m[1]);
+  }
+  function parseMosReg(t, src) {                   // DS9 regions (fk5 / ICRS): each tile's shapes, then its label
+    const coord = (v, ra) => (/:/.test(v) ? parseAngle(v) * (ra ? 15 : 1) : parseFloat(v));
+    const len = (v) => { v = v.trim(); return /"$/.test(v) ? parseFloat(v) : /'$/.test(v) ? parseFloat(v) * 60 : parseFloat(v) * 3600; };
+    let sys = "fk5", cur = [];
+    const groups = [], D0 = sbDesc(t);
+    for (const raw of t.split(/\r?\n/)) {
+      const line = raw.trim(); if (!line) continue;
+      const sysm = line.match(/^(fk5|icrs|j2000|fk4|b1950|galactic|ecliptic|image|physical)\s*;?$/i);
+      if (sysm) { sys = /fk5|icrs|j2000/i.test(sysm[1]) ? "fk5" : sysm[1].toLowerCase(); continue; }
+      const m = line.replace(/^#\s*/, "").match(/^(polygon|box|circle|text)\s*\(([^)]*)\)/i);
+      if (!m) continue;
+      if (sys !== "fk5") throw new Error(`These regions are in ${sys} coordinates: SkyBound reads fk5 or ICRS (J2000) only.`);
+      const kind = m[1].toLowerCase(), a = m[2].split(",").map((x) => x.trim()), lab = (line.match(/text=\{([^}]*)\}/) || [])[1];
+      const colr = (line.match(/color=(\w+)/) || [])[1];
+      if (kind === "text") { if (cur.length) { groups.push({ label: lab, shapes: cur, colr, at: [coord(a[0], true), coord(a[1], false)] }); cur = []; } continue; }
+      if (kind === "polygon") { const v = []; for (let k = 0; k + 1 < a.length; k += 2) v.push([coord(a[k], true), coord(a[k + 1], false)]); cur.push({ verts: v }); }
+      else if (kind === "circle") cur.push({ c: [coord(a[0], true), coord(a[1], false)], d: 2 * len(a[2]) });
+      else cur.push({ c: [coord(a[0], true), coord(a[1], false)], w: len(a[2]), h: len(a[3]) });
+      if (lab) { groups.push({ label: lab, shapes: cur, colr }); cur = []; }
+    }
+    cur.forEach((sh) => groups.push({ label: null, shapes: [sh] }));
+    if (!groups.length) throw new Error("No regions found in this file.");
+    const tiles = groups.map((g, k) => {
+      const pts = g.shapes.flatMap((sh) => sh.verts || [sh.c]);
+      const [ra, dec] = g.at && isFinite(g.at[0]) && isFinite(g.at[1]) ? g.at : boxCentre(pts, D0.pa || 0);
+      const sh0 = g.shapes[0];
+      const status = { orange: "priority", cyan: "observed", green: "done", red: "redo" }[g.colr];   // SkyBound's colours for the statuses
+      return { label: g.label || String(k + 1), ra, dec, status, verts: g.shapes.flatMap((sh) => sh.verts || []), size: sh0.d ? [sh0.d, sh0.d] : sh0.w ? [sh0.w, sh0.h] : null };
+    });
+    return { kind: "reg", src, tiles, ...sbDesc(t) };
+  }
+  function parseMosXml(t, src) {                   // an Aladin instrument FoV: shapes in arcsec around the FoV's centre
+    const doc = new DOMParser().parseFromString(t, "application/xml");
+    if (doc.querySelector("parsererror")) throw new Error("This XML can't be read.");
+    const desc = [...doc.querySelectorAll("PARAM")].map((p) => p.getAttribute("value") || "").join(" ") + " " + t.slice(0, 2000);
+    const cm = desc.match(/centre\s+(\d{1,2}\s\d{1,2}\s[\d.]+)\s+([+-]\d{1,2}\s\d{1,2}\s[\d.]+)/), pm = desc.match(/PA (-?[\d.]+)/);
+    const by = new Map();
+    for (const res of doc.querySelectorAll("RESOURCE")) {
+      const tab = res.querySelector(":scope > TABLE"); if (!tab) continue;
+      const name = (res.getAttribute("name") || res.getAttribute("ID") || "").replace(/_\d+$/, "") || String(by.size + 1);
+      const shape = ((tab.querySelector('PARAM[name="Shape"]') || {}).getAttribute ? tab.querySelector('PARAM[name="Shape"]').getAttribute("value") : "").toLowerCase();
+      const g = by.get(name) || { verts: [], c: [] }; by.set(name, g);
+      if (shape === "circle") {
+        const v = (n) => +((tab.querySelector(`PARAM[name="${n}"]`) || { getAttribute: () => NaN }).getAttribute("value"));
+        g.c.push([v("cxPtPosition"), v("cyPtPosition")]); g.d = 2 * v("radius");
+      } else for (const tr of tab.querySelectorAll("TR")) { const td = tr.querySelectorAll("TD"); if (td.length >= 2) g.verts.push([+td[0].textContent, +td[1].textContent]); }
+    }
+    if (!by.size) throw new Error("No shapes found in this XML.");
+    const pa0 = pm ? +pm[1] : 0;
+    const tiles = [...by].map(([label, g]) => { const p = g.verts.length ? g.verts : g.c, r = p.map(([a, b]) => FoV.rot(a, b, -pa0));
+      const xs = r.map((q) => q[0]), ys = r.map((q) => q[1]);
+      const [e, n] = FoV.rot((Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2, pa0);
+      return { label, e, n, everts: g.verts, size: g.d ? [g.d, g.d] : null }; });
+    const D = sbDesc(t);
+    return { kind: "xml", src, tiles, rel: true, centre: cm ? [parseAngle(cm[1]) * 15, parseAngle(cm[2])] : null, pa: pm ? +pm[1] : null, fovName: D.fovName, grid: D.grid };
+  }
+  // positions on a grid? Its PA from the nearest neighbours' directions (four-fold), then the
+  // columns and rows as groups of positions in the grid's frame, evenly spaced.
+  function fitGrid(P) {
+    const N = P.length;
+    if (N === 1) return { regular: true, pa: 0, cols: 1, rows: 1, sx: 0, sy: 0, ij: [[0, 0]], missing: 0 };
+    let cx = 0, cy = 0; const nn = [];
+    for (const p of P) {
+      let best = null, bd = Infinity;
+      for (const q of P) { if (q === p) continue; const d = Math.hypot(q.e - p.e, q.n - p.n); if (d < bd) { bd = d; best = q; } }
+      nn.push(bd); const phi = Math.atan2(best.n - p.n, best.e - p.e); cx += Math.cos(4 * phi); cy += Math.sin(4 * phi);
+    }
+    const pa = Math.round(-Math.atan2(cy, cx) / 4 / D2R * 100) / 100;      // a step along the grid lies at -pa or 90-pa
+    const med = nn.slice().sort((a, b) => a - b)[N >> 1], tol = Math.max(1, 0.25 * med);
+    const U = P.map((p) => FoV.rot(p.e, p.n, -pa));                         // x along the rows (East), y along the columns (North)
+    const groups = (vals) => {
+      const idx = vals.map((v, k) => [v, k]).sort((a, b) => b[0] - a[0]), g = []; let cur = null;
+      for (const [v, k] of idx) { if (cur && cur.last - v <= tol) { cur.k.push(k); cur.sum += v; cur.last = v; } else { cur = { k: [k], sum: v, last: v }; g.push(cur); } }
+      return g.map((x) => ({ k: x.k, m: x.sum / x.k.length }));
+    };
+    const gx = groups(U.map((u) => u[0])), gy = groups(U.map((u) => u[1]));
+    const even = (g) => { if (g.length < 2) return { ok: true, step: 0 };
+      const d = g.slice(1).map((x, i) => g[i].m - x.m), m = d.reduce((a, b) => a + b) / d.length;
+      return { ok: d.every((x) => Math.abs(x - m) <= Math.max(2, 0.03 * m)), step: m }; };
+    const ex = even(gx), ey = even(gy), ij = P.map(() => [0, 0]);
+    gx.forEach((g, i) => g.k.forEach((k) => { ij[k][0] = i; })); gy.forEach((g, j) => g.k.forEach((k) => { ij[k][1] = j; }));
+    const uniq = new Set(ij.map(([i, j]) => i + "," + j)).size === N;
+    const sx = ex.step, sy = ey.step;
+    // every position within 2" (or 3 %) of its grid node
+    const fits = uniq && U.every(([x, y], k) => Math.abs(x - (gx[0].m - ij[k][0] * sx)) <= Math.max(2, 0.03 * (sx || med))
+                                          && Math.abs(y - (gy[0].m - ij[k][1] * sy)) <= Math.max(2, 0.03 * (sy || med)));
+    return { regular: ex.ok && ey.ok && fits, pa, cols: gx.length, rows: gy.length, sx, sy, ij, missing: gx.length * gy.length - N, med };
+  }
+  async function importMosaic(text, src) {
+    const say = (cls, html) => { const m = el("fMosMsg"); if (m) { m.className = "note" + (cls ? " " + cls : ""); m.innerHTML = html; } };
+    let p;
+    try { p = parseMosaic(text, src); } catch (e) { say("bad", esc(e.message)); return; }
+    if (!p.tiles.length) { say("bad", "No tiles found."); return; }
+    // absolute positions [deg] for every tile
+    if (p.rel) {
+      let c = p.centre;
+      if (!c) { const t = typeof tgtActive === "function" && tgtActive(); if (!t) { say("bad", "This FoV gives no centre: select the target it belongs to first."); return; } c = [t.ra * 15, t.dec]; p.noCentre = true; }
+      for (const x of p.tiles) [x.ra, x.dec] = FoV.fromTangent(x.e, x.n, c[0], c[1]);
+      p.centre = c;
+    }
+    const seen = new Map();                        // labels: unique, as given
+    for (const x of p.tiles) { const n = (seen.get(x.label) || 0) + 1; seen.set(x.label, n); if (n > 1) x.label += "·" + n; }
+    const centre = p.centre || meanSky(p.tiles.map((x) => [x.ra, x.dec]));
+    // the target: the selected one when the mosaic is within 1° of it; else the mosaic's centre joins the list
+    let t = typeof tgtActive === "function" ? tgtActive() : null, off;
+    if (t) { off = toTangent(centre[0], centre[1], t.ra * 15, t.dec); if (Math.hypot(off[0], off[1]) > 3600) t = null; }
+    if (!t) {
+      const name = (p.target && p.target.name) || ("Mosaic " + String(src || "").replace(/\.[a-z]+$/i, "")).trim();
+      const i = tgtAdd(centre[0] / 15, centre[1], name, sexTxt(centre[0], true), sexTxt(centre[1], false));
+      TARGETS[i].byCoords = true; tgtUse(i); t = TARGETS[i]; off = [0, 0];
+    }
+    const tc = [t.ra * 15, t.dec], ours = p.fovName && p.fovName === st.fov.name;
+    // DS9 regions and Aladin FoVs give the science areas; SkyBound's own, for this instrument, go back to the pointings
+    const [bx, by] = (p.kind === "reg" || p.kind === "xml") && ours ? FoV.rot(FoV.scienceBox(st.fov).cx, FoV.scienceBox(st.fov).cy, p.pa || 0) : [0, 0];
+    const Pt = p.tiles.map((x) => { const [e, n] = toTangent(x.ra, x.dec, tc[0], tc[1]); return { ...x, e: e - bx, n: n - by }; });
+    const P = Pt.map((x) => ({ ...x, e: x.e - off[0], n: x.n - off[1] }));
+    const F = fitGrid(P), status = {};
+    for (const x of P) if (x.status && MOS[x.status] && x.status !== "todo") status[x.label] = x.status;
+    const key = `mos|${st.fov.id}|${fieldTarget()}`, all = mosAll();
+    // SkyBound's own file for this instrument, a regular grid at the same PA: an ordinary mosaic again
+    const own = p.grid && isFinite(p.grid.overlap) && ours && Math.abs((p.pa || 0) - mosPA()) < 0.05;
+    if (own) {
+      // the grid this file describes: its centre is where the tiles fit it best
+      const T = FoV.tiles(st.fov, p.grid.cols, p.grid.rows, p.grid.overlap, mosPA());
+      const pairs = Pt.map((x) => [x, T.tiles.find((y) => y.label === x.label)]);
+      const o = pairs.every(([, q]) => q) && pairs.length ? [pairs.reduce((s2, [x, q]) => s2 + x.e - q.e, 0) / pairs.length, pairs.reduce((s2, [x, q]) => s2 + x.n - q.n, 0) / pairs.length] : null;
+      const worst = o ? Math.max(...pairs.map(([x, q]) => Math.hypot(x.e - o[0] - q.e, x.n - o[1] - q.n))) : Infinity;
+      if (worst <= 1) {
+        all[key] = { cols: p.grid.cols, rows: p.grid.rows, ov: p.grid.overlap, off: { e: o[0], n: o[1] }, status, custom: null, saved: new Date().toISOString() };
+        try { localStorage.setItem(MOS_STORE, JSON.stringify(all)); } catch (e) { /* this visit only */ }
+        mos.key = null; computeMosaic(false); preset("field");
+        say("", `<b>${esc(src)}</b>: SkyBound's ${p.grid.cols} × ${p.grid.rows} mosaic restored${Object.keys(status).length ? `, with ${Object.keys(status).length} tile status${Object.keys(status).length > 1 ? "es" : ""}` : ""}; you can change it as usual.`);
+        return;
+      }
+    }
+    // the tiles stay where the file puts them
+    let order = P.map((x, k) => (isFinite(x.order) ? x.order : k + 1));
+    const tiles = P.map((x, k) => ({ label: x.label, e: +x.e.toFixed(3), n: +x.n.toFixed(3), order: order[k], col: F.regular ? F.ij[k][0] : undefined, row: F.regular ? F.ij[k][1] : undefined }));
+    if (F.regular && P.every((x) => /^\d+$/.test(x.label)))             // plain numbers: grid labels instead, A1 ...
+      tiles.forEach((x) => { x.label = FoV.colName(x.col) + (x.row + 1); x.order = x.row * F.cols + (x.row % 2 ? F.cols - 1 - x.col : x.col) + 1; });
+    let pa = F.regular && P.length > 1 ? F.pa : (p.pa != null ? p.pa : 0);
+    // the tile size: the file's, else measured on its shapes, else this instrument's science area
+    let w = p.w, h = p.h, from = "the file";
+    if (!(w > 0 && h > 0)) {
+      const sizes = P.map((x) => {
+        if (x.size) return x.size;
+        const v = x.everts && x.everts.length ? x.everts
+          : x.verts && x.verts.length ? x.verts.map(([ra, dec]) => toTangent(ra, dec, x.ra, x.dec)) : null;
+        if (!v) return null;
+        const base = x.everts && x.everts.length ? [x.everts.reduce((s, q) => s + q[0], 0) / x.everts.length, x.everts.reduce((s, q) => s + q[1], 0) / x.everts.length] : [0, 0];
+        const r = v.map(([a, b]) => FoV.rot(a - base[0], b - base[1], -pa));
+        return [Math.max(...r.map((q) => q[0])) - Math.min(...r.map((q) => q[0])), Math.max(...r.map((q) => q[1])) - Math.min(...r.map((q) => q[1]))];
+      }).filter(Boolean);
+      if (sizes.length) { const med = (k) => sizes.map((s) => s[k]).sort((a, b) => a - b)[sizes.length >> 1]; w = med(0); h = med(1); from = "the file's shapes"; }
+      else { const B = FoV.scienceBox(st.fov); w = B.w; h = B.h; from = `${st.fov.name}'s science area`; }
+    }
+    const custom = { tiles, w: +w.toFixed(2), h: +h.toFixed(2), pa: +pa.toFixed(2), regular: F.regular, cols: F.regular ? F.cols : null, rows: F.regular ? F.rows : null,
+                     sx: F.regular ? +F.sx.toFixed(2) : null, sy: F.regular ? +F.sy.toFixed(2) : null, src: String(src || "pasted table"), from,
+                     note: (F.regular && F.missing ? `${F.missing} grid position${F.missing > 1 ? "s" : ""} without a tile. ` : "")
+                       + (p.noCentre ? "The file gives no centre: placed on the selected target. " : "")
+                       + ((p.kind === "csv" || p.kind === "json") && p.fovName && p.fovName !== st.fov.name ? `Made for ${p.fovName}; shown here with this size. ` : "") };
+    all[key] = { cols: mos.cols, rows: mos.rows, ov: mos.ov, off: { e: off[0], n: off[1] }, status, custom, saved: new Date().toISOString() };
+    try { localStorage.setItem(MOS_STORE, JSON.stringify(all)); } catch (e) { /* this visit only */ }
+    mos.key = null; computeMosaic(false); preset("field");
+    say(F.regular ? "" : "warn-i", F.regular
+      ? `<b>${esc(src)}</b>: ${P.length} tiles, a ${F.cols} × ${F.rows} grid at PA ${custom.pa}°, kept where the file puts them. Set the tile size: the overlap follows.`
+      : `<b>${esc(src)}</b>: ${P.length} tiles that <b>don't form a regular grid</b>: each is drawn where the file puts it, and the overlaps vary. Check the file if a grid was meant.`);
+  }
+  function impControls() {
+    const C = mos.custom, [oe, on] = impOv(), f1 = (x) => (x == null ? "—" : x.toFixed(1) + "%");
+    if (document.activeElement !== el("fImpW")) el("fImpW").value = (C.w / 60).toFixed(2);
+    if (document.activeElement !== el("fImpH")) el("fImpH").value = (C.h / 60).toFixed(2);
+    if (document.activeElement !== el("fImpPA")) el("fImpPA").value = C.pa;
+    el("fImpOv").textContent = C.regular ? `overlap E–W ${f1(oe)} · N–S ${f1(on)}` : "overlaps vary";
+    const info = el("fImpInfo");
+    info.className = "mos-imp-info imp-only" + (C.regular ? "" : " warn-i");
+    info.innerHTML = `Imported from <b>${esc(C.src)}</b>: ${C.tiles.length} tiles, ${C.regular ? `a ${C.cols} × ${C.rows} grid` : "<b>not a regular grid</b> (each tile where the file puts it)"},`
+      + ` kept at the file's positions. Tile size from ${esc(C.from || "the file")}: change it and the overlap follows. ${esc(C.note || "")}`;
+  }
+  function impFromInputs() {
+    const C = mos.custom; if (!C) return;
+    const w = parseFloat(el("fImpW").value) * 60, h = parseFloat(el("fImpH").value) * 60, pa = parseFloat(el("fImpPA").value);
+    if (w > 0) C.w = w; if (h > 0) C.h = h; if (isFinite(pa)) C.pa = Math.max(-180, Math.min(180, pa));
+    C.from = "your setting";
+    mosSave(); impControls(); redraw();
+  }
+  function impDrop() {
+    if (!mos.custom) return;
+    mos.custom = null; mos.status = {}; mos.off = st.fo = { e: 0, n: 0 };
+    mosSave(); mosControls(); preset("field");
+    const m = el("fMosMsg"); if (m) { m.className = "note"; m.textContent = "Back to a regular grid of this instrument."; }
+  }
+  // the whole mosaic in one file, as SkyBound reads it back
+  function mosJson() {
+    const { T, rows } = mosTiles(), tg = st.js.target, [cra, cdec] = FoV.fromTangent(st.fo.e, st.fo.n, tg.ra, tg.dec), C = mos.custom;
+    const o = { format: "skybound-mosaic", version: 1, saved: new Date().toISOString(), made_by: "SkyBound",
+      instrument: { name: st.fov.name, id: st.fov.id }, target: { name: st.js._label || "", ra: +tg.ra.toFixed(7), dec: +tg.dec.toFixed(7) },
+      centre: { ra: +cra.toFixed(7), dec: +cdec.toFixed(7) }, pa: +mosPaNow().toFixed(3),
+      tile: { w: +T.box.w.toFixed(2), h: +T.box.h.toFixed(2) },
+      grid: C ? (C.regular ? { cols: C.cols, rows: C.rows, step_e: C.sx, step_n: C.sy } : null) : { cols: mos.cols, rows: mos.rows, overlap: mos.ov },
+      imported: C ? { from: C.src, regular: C.regular } : null,
+      tiles: rows.slice().sort((a, b) => a.order - b.order).map((r) => ({ label: r.label, order: r.order, col: r.col, row: r.row,
+        ra: +r.ra.toFixed(7), dec: +r.dec.toFixed(7), status: r.status })) };
+    saveText(JSON.stringify(o, null, 1) + "\n", mosName() + ".json", "application/json");
   }
 
   /* ---- mosaic exports ------------------------------------------------------- */
@@ -2132,21 +2498,33 @@ const Field = (() => {
   const mosName = () => `mosaic_${slug(st.js._label || st.js.target.text || "target")}_${slug(st.fov.instrument || st.fov.name)}`;
 
   async function mosCopy() {
-    const { rows } = mosTiles(), cell = "border:1px solid #d9d9d9;padding:4px 8px;text-align:center;vertical-align:middle";
-    let html = `<table style="border-collapse:collapse;font-family:'Times New Roman',serif;font-size:11pt"><tr><th style="${cell}"></th>`
-      + Array.from({ length: mos.cols }, (_, i) => `<th style="${cell};font-weight:normal">${FoV.colName(i)}</th>`).join("") + "</tr>";
-    let tsv = "\t" + Array.from({ length: mos.cols }, (_, i) => FoV.colName(i)).join("\t") + "\n";
-    for (let j = 0; j < mos.rows; j++) {
-      html += `<tr><td style="${cell}">${j + 1}</td>`;
-      tsv += j + 1;
-      for (let i = 0; i < mos.cols; i++) {
-        const r = rows[j * mos.cols + i], bg = MOS[r.status].doc;
-        const mark = (s) => (bg ? `<span style="background:${bg}">${s}</span>` : s);
-        html += `<td style="${cell}">${mark(fmtRA(r.ra))}<br>${mark(fmtDec(r.dec))}</td>`;
-        tsv += `\t${fmtRA(r.ra)} ${fmtDec(r.dec)}`;
+    const { rows } = mosTiles(), cell = "border:1px solid #d9d9d9;padding:4px 8px;text-align:center;vertical-align:middle", G = mosGrid();
+    const byPos = new Map(rows.map((r) => [r.col + "," + r.row, r]));
+    const at = (i, j) => (mos.custom ? byPos.get(i + "," + j) : rows[j * mos.cols + i]);
+    const mark = (r, s) => (MOS[r.status].doc ? `<span style="background:${MOS[r.status].doc}">${s}</span>` : s);
+    let html = `<table style="border-collapse:collapse;font-family:'Times New Roman',serif;font-size:11pt">`, tsv = "";
+    if (G) {
+      html += `<tr><th style="${cell}"></th>` + Array.from({ length: G[0] }, (_, i) => `<th style="${cell};font-weight:normal">${FoV.colName(i)}</th>`).join("") + "</tr>";
+      tsv = "\t" + Array.from({ length: G[0] }, (_, i) => FoV.colName(i)).join("\t") + "\n";
+      for (let j = 0; j < G[1]; j++) {
+        html += `<tr><td style="${cell}">${j + 1}</td>`;
+        tsv += j + 1;
+        for (let i = 0; i < G[0]; i++) {
+          const r = at(i, j);
+          if (!r) { html += `<td style="${cell}"></td>`; tsv += "\t"; continue; }
+          html += `<td style="${cell}">${mark(r, fmtRA(r.ra))}<br>${mark(r, fmtDec(r.dec))}</td>`;
+          tsv += `\t${fmtRA(r.ra)} ${fmtDec(r.dec)}`;
+        }
+        html += "</tr>";
+        tsv += "\n";
       }
-      html += "</tr>";
-      tsv += "\n";
+    } else {                                         // tiles at fixed positions: one per line
+      html += `<tr><th style="${cell}">tile</th><th style="${cell};font-weight:normal">RA, Dec (J2000)</th></tr>`;
+      tsv = "tile\tRA, Dec (J2000)\n";
+      for (const r of rows.slice().sort((a, b) => a.order - b.order)) {
+        html += `<tr><td style="${cell}">${esc(r.label)}</td><td style="${cell}">${mark(r, fmtRA(r.ra) + " " + fmtDec(r.dec))}</td></tr>`;
+        tsv += `${r.label}\t${fmtRA(r.ra)} ${fmtDec(r.dec)}\n`;
+      }
     }
     html += "</table>";
     const used = MOS_ORDER.filter((s) => s !== "todo" && rows.some((r) => r.status === s));
@@ -2172,12 +2550,13 @@ const Field = (() => {
   function mosCsv() {
     const { T, rows } = mosTiles(), tg = st.js.target, [cra, cdec] = FoV.fromTangent(st.fo.e, st.fo.n, tg.ra, tg.dec);
     const head = [
-      `# SkyBound mosaic: ${st.fov.name}, ${mos.cols} x ${mos.rows} tiles, overlap ${mos.ov}%, PA ${mosPA()} deg (east of north)`,
+      `# SkyBound mosaic: ${mosDesc()}`,
       `# centre ${fmtRA(cra)} ${fmtDec(cdec)} (J2000); offset from ${st.js._label || "the target"} RA.cos(dec) ${sgn(st.fo.e).replace("−", "-")}" DEC ${sgn(st.fo.n).replace("−", "-")}"`,
       `# tile = science area ${T.box.w.toFixed(1)}" x ${T.box.h.toFixed(1)}"; step ${T.sx.toFixed(1)}" x ${T.sy.toFixed(1)}"; columns A.. East to West, rows 1.. North to South`,
       "# dE/dN_centre: the tile's pointing from the mosaic centre; dE/dN_target: from the target (TCSPD offset after pointing at it) [arcsec]",
     ];
-    const lines = rows.slice().sort((a, b) => a.order - b.order).map((r) => [r.order, r.label, FoV.colName(r.col), r.row + 1,
+    const lines = rows.slice().sort((a, b) => a.order - b.order).map((r) => [r.order, `"${String(r.label).replace(/"/g, '""')}"`,
+      Number.isInteger(r.col) ? FoV.colName(r.col) : "", Number.isInteger(r.row) ? r.row + 1 : "",
       r.ra.toFixed(6), r.dec.toFixed(6), fmtRA(r.ra), fmtDec(r.dec), r.e.toFixed(1), r.n.toFixed(1),
       (st.fo.e + r.e).toFixed(1), (st.fo.n + r.n).toFixed(1), r.status].join(","));
     saveText(head.join("\n") + "\norder,tile,column,row,ra_deg,dec_deg,ra_hms,dec_dms,dE_centre,dN_centre,dE_target,dN_target,status\n"
@@ -2187,7 +2566,7 @@ const Field = (() => {
   // the whole mosaic as one Aladin instrument FoV: every tile's science regions,
   // in arcsec from the mosaic centre (x East, y North, as Aladin reads them)
   function mosAladin() {
-    const { T, rows } = mosTiles(), pa = mosPA(), P = FoV.place(st.fov, pa, null), tg = st.js.target;
+    const { T, rows } = mosTiles(), pa = +mosPaNow().toFixed(2), P = { science: mosShapes() }, tg = st.js.target;
     const [cra, cdec] = FoV.fromTangent(st.fo.e, st.fo.n, tg.ra, tg.dec), x = (v) => v.toFixed(2);
     const res = [];
     for (const r of rows)
@@ -2212,14 +2591,14 @@ ${rg.pts.map(([a, b]) => `      <TR><TD>${x(r.e + a)}</TD><TD>${x(r.n + b)}</TD>
         }
       });
     const xml = `<?xml version="1.0" encoding="UTF-8"?>
-<!-- SkyBound mosaic: ${esc(st.fov.name)}, ${mos.cols} x ${mos.rows} tiles, overlap ${mos.ov}%, PA ${pa} deg.
+<!-- SkyBound mosaic: ${esc(mosDesc())}.
      Aladin: File > Load instrument FoV, then put the FoV's centre at ${fmtRA(cra)} ${fmtDec(cdec)} (J2000), roll 0.
      The PA is already in the tiles. -->
 <VOTABLE xmlns="http://www.ivoa.net/xml/VOTable/v1.1" version="1.1">
 <RESOURCE ID="skybound_mosaic" utype="dal:footprint.geom">
   <PARAM datatype="char" arraysize="*" name="TelescopeName" value="${esc(st.fov.telescope || "")}"/>
-  <PARAM datatype="char" arraysize="*" name="InstrumentName" value="${esc((st.fov.instrument || st.fov.name) + ` mosaic ${mos.cols}x${mos.rows}`)}"/>
-  <PARAM datatype="char" arraysize="*" name="InstrumentDescription" value="centre ${fmtRA(cra)} ${fmtDec(cdec)} J2000; overlap ${mos.ov}%; PA ${pa}"/>
+  <PARAM datatype="char" arraysize="*" name="InstrumentName" value="${esc((st.fov.instrument || st.fov.name) + (mos.custom ? ` mosaic of ${rows.length} tiles` : ` mosaic ${mos.cols}x${mos.rows}`))}"/>
+  <PARAM datatype="char" arraysize="*" name="InstrumentDescription" value="centre ${fmtRA(cra)} ${fmtDec(cdec)} J2000; ${mos.custom ? "imported" : `overlap ${mos.ov}%`}; PA ${pa}"/>
   <PARAM datatype="char" arraysize="*" name="Origin" value="SkyBound"/>
   <PARAM datatype="char" arraysize="*" utype="stc:AstroCoordSystem.CoordFrame.CARTESIAN" name="reference-frame" value="*"/>
   <PARAM name="projection" utype="stc:AstroCoordSystem.CoordFrame.Cart2DRefFrame.projection" datatype="char" arraysize="*" value="TAN"/>
@@ -2233,9 +2612,9 @@ ${res.join("\n")}
 
   // DS9 regions (fk5, degrees): every tile's science regions, labelled; Aladin reads them too
   function mosDs9() {
-    const { rows } = mosTiles(), P = FoV.place(st.fov, mosPA(), null), tg = st.js.target, out = [];
+    const { rows } = mosTiles(), P = { science: mosShapes() }, tg = st.js.target, out = [];
     const sky = (e, n) => FoV.fromTangent(st.fo.e + e, st.fo.n + n, tg.ra, tg.dec);
-    const [bx, by] = FoV.rot(FoV.scienceBox(st.fov).cx, FoV.scienceBox(st.fov).cy, mosPA());
+    const [bx, by] = mosBoxOff();
     for (const r of rows) {
       const colr = { todo: "yellow", priority: "orange", observed: "cyan", done: "green", redo: "red" }[r.status];
       for (const rg of P.science) {
@@ -2249,7 +2628,7 @@ ${res.join("\n")}
       const [lra, ldec] = sky(r.e + bx, r.n + by);
       out.push(`# text(${lra.toFixed(6)},${ldec.toFixed(6)}) text={${r.label}} color=${colr}`);
     }
-    saveText(`# Region file format: DS9 version 4.1\n# SkyBound mosaic: ${st.fov.name}, ${mos.cols} x ${mos.rows}, overlap ${mos.ov}%\nglobal width=1 font="helvetica 10 bold"\nfk5\n`
+    saveText(`# Region file format: DS9 version 4.1\n# SkyBound mosaic: ${mosDesc()}\nglobal width=1 font="helvetica 10 bold"\nfk5\n`
       + out.join("\n") + "\n", mosName() + ".reg", "text/plain");
   }
 
@@ -2654,7 +3033,19 @@ ${res.join("\n")}
       else if (id === "fMosAladin") mosAladin();
       else if (id === "fMosDs9") mosDs9();
       else if (id === "fMosClear") { mos.status = {}; mosSave(); redraw(); }
+      else if (id === "fMosJson") mosJson();
+      else if (id === "fMosLoad") el("fMosFile").click();
+      else if (id === "fMosPasteBtn") { el("fMosPaste").hidden = false; el("fMosPasteText").focus(); }
+      else if (id === "fMosPasteNo") el("fMosPaste").hidden = true;
+      else if (id === "fMosPasteUse") { const t = el("fMosPasteText").value; if (t.trim()) { el("fMosPaste").hidden = true; importMosaic(t, "pasted table"); } }
     });
+    el("fMiss").addEventListener("change", async (ev) => {      // a mosaic file
+      if (ev.target.id !== "fMosFile") return;
+      const f = ev.target.files[0]; ev.target.value = "";
+      if (f) importMosaic(await f.text(), f.name);
+    });
+    for (const id of ["fImpW", "fImpH", "fImpPA"]) el(id).addEventListener("change", impFromInputs);
+    el("fImpDrop").addEventListener("click", impDrop);
     el("fTable").addEventListener("click", (ev) => {
       const td = ev.target.closest("td[data-tile]");
       if (td && st.js && st.js.mosaic) mosCycle(td.getAttribute("data-tile"));

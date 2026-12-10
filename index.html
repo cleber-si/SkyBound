@@ -184,6 +184,15 @@
   .wx-tab thead td{color:var(--grey);font-weight:600}
   .wx-tab td.now{outline:2px solid var(--gold);outline-offset:-2px}
   .wx-note{margin-top:6px;font-size:11.5px;color:var(--grey-2);line-height:1.5}
+  /* an imported mosaic: its tiles where the file put them */
+  #fMosRow:not(.imp) .imp-only,#fMosRow.imp .grid-only{display:none}
+  .mos-imp-info{flex-basis:100%;font-size:12.5px;color:var(--grey);line-height:1.5}
+  .mos-imp-info.warn-i{color:#7a4a00}
+  .mos-imp-ov{font-size:12.5px;color:var(--ink);font-family:var(--mono)}
+  #fMosMsg.bad{color:var(--red)} #fMosMsg.warn-i{color:#7a4a00}
+  .mos-paste{margin-top:8px;display:flex;flex-direction:column;gap:6px}
+  .mos-paste textarea{width:100%;min-height:120px;font-family:var(--mono);font-size:12px;border:1px solid var(--line);border-radius:8px;padding:8px}
+  .mos-paste .note{font-size:12px;color:var(--grey)}
   .vis-btns{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;align-items:center}
   .vis-tabs button{padding:4px 12px;font-size:12px}
   /* the sky view: the whole sky over the site, at a time chosen on its own bar */
@@ -514,7 +523,7 @@
     <div class="sub">Where the mount can go — <em>anytime, anywhere</em>.</div>
   </div>
   <div class="hdr-right">
-    <div class="ver">v1.8.0</div>
+    <div class="ver">v1.9.0</div>
     <div class="sig">By <strong>Cleber Silva</strong> · UFC/MALTED · <a href="https://github.com/cleber-si/skybound" target="_blank" rel="noopener">source</a></div>
   </div>
 </header>
@@ -844,10 +853,16 @@
         <b>Field PA</b> (0° = the FoV's y axis to the north). Edge margin, isolation, a polarimeter's second image and the
         guide-star range are under <b>Regions…</b>.</p>
       <div class="row mos-row" id="fMosRow" hidden>
-        <label class="mos-lab">Tiles <span class="ff-pair"><input type="number" id="fMosCols" min="1" max="30" step="1" value="3" aria-label="columns">
+        <span class="mos-imp-info imp-only" id="fImpInfo"></span>
+        <label class="mos-lab imp-only">Tile <span class="ff-pair"><input type="number" id="fImpW" min="0.01" step="0.1" aria-label="tile width, arcmin">
+          × <input type="number" id="fImpH" min="0.01" step="0.1" aria-label="tile height, arcmin"> ′</span></label>
+        <label class="mos-lab imp-only">PA <span class="ff-pair"><input type="number" id="fImpPA" min="-180" max="180" step="0.1" aria-label="tile PA, degrees"> °</span></label>
+        <span class="mos-imp-ov imp-only" id="fImpOv"></span>
+        <button class="btn-ghost btn-sm imp-only" id="fImpDrop" type="button" title="forget the imported positions: a regular grid of this instrument again">regular grid</button>
+        <label class="mos-lab grid-only">Tiles <span class="ff-pair"><input type="number" id="fMosCols" min="1" max="30" step="1" value="3" aria-label="columns">
           × <input type="number" id="fMosRows" min="1" max="30" step="1" value="3" aria-label="rows"></span></label>
-        <label class="mos-lab">Overlap <span class="ff-pair"><input type="number" id="fMosOv" min="-100" max="90" step="1" value="15"> %</span></label>
-        <label class="mos-lab">or an area of <span class="ff-pair"><input type="number" id="fMosW" min="0" step="0.5" aria-label="width, arcmin">
+        <label class="mos-lab grid-only">Overlap <span class="ff-pair"><input type="number" id="fMosOv" min="-100" max="90" step="1" value="15"> %</span></label>
+        <label class="mos-lab grid-only">or an area of <span class="ff-pair"><input type="number" id="fMosW" min="0" step="0.5" aria-label="width, arcmin">
           × <input type="number" id="fMosH" min="0" step="0.5" aria-label="height, arcmin"> ′</span></label>
         <button class="btn-ghost btn-sm" id="fMosCenter" type="button" title="the mosaic back on the target">Center</button>
       </div>
@@ -1021,7 +1036,7 @@
 
 <!-- each file is asked for with ?v=<version>, so a new version never mixes with files
      the browser kept from an older one: change it with the header's version -->
-<script src="js/sites.js?v=1.8.0"></script>
+<script src="js/sites.js?v=1.9.0"></script>
 <script>
 "use strict";
 /* Numbers use the dot: a decimal comma typed or pasted into a number field (or RA/Dec) becomes a dot.
@@ -1332,7 +1347,8 @@ function tgtRestore(){
     if(m){ TARGETS[i].name=t.auto; nAnon=Math.max(nAnon,+m[1]); } });
   { const used=TARGETS.filter(t=>!t.named).map(t=>+(/^Target (\d+)$/.exec(t.name)||[0,0])[1]); nAnon=Math.max(0,...used); }
   if(act>=0){ ACTIVE=act; const t=TARGETS[act]; $("ra").value=t.raTxt; $("dec").value=t.decTxt; } }
-function sexTxt(v,hours){ const neg=v<0; v=Math.abs(v); const dp=hours?3:2;
+// an angle in degrees as text: RA (hours=true) as "hh mm ss.sss", Dec as "±dd mm ss.ss"
+function sexTxt(v,hours){ if(hours) v/=15; const neg=v<0; v=Math.abs(v); const dp=hours?3:2;
   let tot=Math.round(v*3600*10**dp)/10**dp; const a=Math.floor(tot/3600); tot-=a*3600; const b=Math.floor(tot/60), c=tot-b*60;
   return (neg?"-":hours?"":"+")+pad(a)+" "+pad(b)+" "+(c<10?"0":"")+c.toFixed(dp); }
 const csvCell=x=>/[",\n]/.test(x)?'"'+x.replace(/"/g,'""')+'"':x;
@@ -2083,13 +2099,13 @@ miniShow();
 newHint();
 render();
 </script>
-<script src="js/lookup.js?v=1.8.0"></script>
-<script src="js/fov.js?v=1.8.0"></script>
-<script src="js/hips.js?v=1.8.0"></script>
-<script src="js/engine.js?v=1.8.0"></script>
-<script src="js/field.js?v=1.8.0"></script>
-<script src="js/worldmap.js?v=1.8.0"></script>
-<script src="js/site.js?v=1.8.0"></script>
-<script src="js/sky.js?v=1.8.0"></script>
+<script src="js/lookup.js?v=1.9.0"></script>
+<script src="js/fov.js?v=1.9.0"></script>
+<script src="js/hips.js?v=1.9.0"></script>
+<script src="js/engine.js?v=1.9.0"></script>
+<script src="js/field.js?v=1.9.0"></script>
+<script src="js/worldmap.js?v=1.9.0"></script>
+<script src="js/site.js?v=1.9.0"></script>
+<script src="js/sky.js?v=1.9.0"></script>
 </body>
 </html>

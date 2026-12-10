@@ -113,6 +113,11 @@ The field card works for any instrument. Choose it under *Instrument*. The choic
   - **CSV**: the tiles in serpentine order, with RA/Dec, offsets from the mosaic centre and from the target, and status.
   - **Aladin FoV**: the whole mosaic as one instrument FoV; load it and put it at the mosaic centre.
   - **DS9 regions**: fk5 polygons coloured by status, which Aladin also reads.
+  - **JSON**: the whole mosaic in one file (instrument, centre, PA, grid, every tile with its status), as SkyBound reads it back.
+- **Loading a mosaic:** *Load mosaic…* reads a file, *Paste…* a table pasted into the page. A mosaic far (over 1°) from the selected target brings its centre into the target list, as a target of its own.
+  - **SkyBound's own** JSON, CSV, DS9 regions or Aladin FoV, made for the same instrument at the same PA, comes back as an ordinary mosaic, exactly (columns, rows, overlap, centre, and the statuses the file keeps: all but the Aladin FoV), to change as usual.
+  - **Anything else** (the table from *Copy table*, a list of tile centres with or without names, RA in hours or degrees, DS9 regions or an Aladin FoV from another tool): the tiles stay where the file puts them. Each is drawn as a rectangle whose size (the file's shapes, else this instrument's science area) and PA you can set; the **overlap follows** from the positions and that size, East–West and North–South. If the centres form a regular grid, SkyBound finds its columns, rows, PA and step; if not, the mosaic is still accepted, with a warning, and each tile stays where it is (the table becomes a list). DS9 regions and Aladin FoVs from other tools give their shapes' centres, which are the tile centres used.
+  - *regular grid* forgets the imported positions and goes back to this instrument's own tiling.
 
 ### The s4field helper
 
