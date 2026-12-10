@@ -38,6 +38,19 @@
   .hdr-right .sig strong{color:#dfe7f0}
   .hdr-right .sig a{color:#bcd0e6;text-decoration:none}
   .hdr-right .sig a:hover{text-decoration:underline}
+  .night-btn{align-self:flex-end;margin-top:4px;font:600 11.5px var(--sans);color:#dfe7f0;background:rgba(255,255,255,.08);
+             border:1px solid rgba(255,255,255,.25);border-radius:7px;padding:4px 10px;cursor:pointer}
+  .night-btn:hover{background:rgba(255,255,255,.16)}
+  /* night vision: everything in dim red on black. The page's light areas are turned dark (invert); the parts
+     that are already dark (sky view, plot, timers, dark cards) are turned back, so the night sky stays dark.
+     A red layer on top keeps only the red channel. */
+  html.night,html.night body{background:#000}
+  html.night header{filter:grayscale(1) brightness(.8)}
+  html.night main{filter:grayscale(1) invert(1) brightness(.8)}
+  html.night .countdown,html.night .fld-offset,html.night .tip-box,html.night #fSvg{filter:invert(1)}
+  html.night #timeline{filter:invert(1) brightness(.6)}
+  html.night .am-wrap{filter:invert(1)}   /* drawn with a night palette: dark daytime, light words */
+  html.night::after{content:"";position:fixed;inset:0;background:#ff0000;mix-blend-mode:multiply;pointer-events:none;z-index:2147483647}
 
   main{max-width:1180px;margin:0 auto;padding:20px 20px 44px}
   .card{background:var(--card);border:1px solid var(--line);border-radius:12px;
@@ -165,6 +178,10 @@
   .dual-track{left:0;right:0;background:var(--line)}
   .dual-fill{background:var(--gold)}
   .dv-val{font-family:var(--mono);color:var(--ink);font-weight:600;min-width:150px}
+  .alt-row{margin-top:8px}
+  .alt-row .dual{flex:1 1 150px}
+  .alt-row .dv-val{min-width:118px}
+  .lim-msg{margin-top:10px;font-size:12.5px;color:#7a4a00;background:#fff7e6;border:1px solid #f3d9a4;border-radius:8px;padding:8px 12px;line-height:1.5}
   .nmax{width:72px;font-family:var(--mono);font-weight:600;text-align:center;padding:5px 6px}
   .nmax-lab{flex-direction:row;color:var(--grey);font-size:12.5px}
   .filt-basic{display:flex;align-items:center;gap:6px;margin-top:8px}
@@ -338,7 +355,9 @@
     <div class="sub">Where the mount can go — <em>anytime, anywhere</em>.</div>
   </div>
   <div class="hdr-right">
-    <div class="ver">v1.3.1</div>
+    <div class="ver">v1.4.0</div>
+    <button class="night-btn" id="nightBtn" type="button" aria-pressed="false"
+            title="Night vision: the whole page in dim red, to keep your eyes adapted to the dark">Night vision</button>
     <div class="sig">By <strong>Cleber Silva</strong> · UFC/MALTED · <a href="https://github.com/cleber-si/skybound" target="_blank" rel="noopener">source</a></div>
   </div>
 </header>
@@ -378,6 +397,16 @@
         </label>
         <div class="lim-line">pointing limits: <span class="file-tag" id="limName">none loaded</span>
           <a href="#" id="openSite">change</a></div>
+        <div class="dv-row alt-row" id="altRow">
+          <span class="dv-lab">Altitude limits</span>
+          <span class="dual">
+            <span class="dual-track"></span><span class="dual-fill" id="altFill"></span>
+            <input type="range" id="altLo" min="0" max="90" step="1" value="0" aria-label="lowest altitude allowed, degrees">
+            <input type="range" id="altHi" min="0" max="90" step="1" value="90" aria-label="highest altitude allowed, degrees">
+          </span>
+          <span class="dv-val" id="altVal"></span>
+          <button class="btn-ghost btn-sm" id="altReset" type="button" title="back to 0° … 90°: no altitude limit">default</button>
+        </div>
         <label style="margin-top:10px">Date &amp; time at the site
           <span class="date-row">
             <span class="nav">
@@ -436,17 +465,20 @@
           <input type="file" id="csvFile" accept=".csv,text/csv" hidden>
           <span>active:</span><span class="file-tag" id="csvName">none loaded</span>
           <button class="btn-ghost" id="csvReset" type="button" hidden>Remove</button>
-          <button class="btn-ghost" id="csvTemplate" type="button">Download template</button>
+          <button class="btn-ghost" id="csvTemplate" type="button" title="a ZIP: both table formats, as examples, and a README">Download templates</button>
         </div>
       </div>
+      <div class="lim-msg" id="limMsg" hidden></div>
       <div class="warn" style="margin-top:12px">
-        SkyBound has <b>no built-in pointing limits</b>: until you load your telescope's table, the limit bar stays grey
-        (“no limit data”) and nothing is called pointable. Every observatory handles pointing differently: download the
-        template (its rows are an example, not a real telescope), enter <b>your</b> zenith-angle limits per azimuth sector,
-        and load it here. This browser remembers the table you load.
-        Columns: <code>azimute_from, azimute_to, zenit_angle_max, zenit_angle_security, zenit_angle_free</code> (degrees,
-        zenith angle zero at the zenith; a dot for decimals); set the azimuth convention above to match your CSV. Sectors left at ZA ≥ 85°
-        are treated as <b>unmeasured</b> — the tool will report “no limit data” there rather than a false limit.
+        SkyBound has <b>no built-in pointing limits</b>: until you load your telescope's table or set the altitude limits, the
+        limit bar stays grey (“no limit data”) and nothing is called pointable. Every observatory handles pointing differently:
+        download the templates (their rows are examples, not a real telescope), enter <b>your</b> limits and load the file here.
+        This browser remembers the table you load. Two formats, told apart by their columns (degrees, zenith angle zero at the
+        zenith, a dot for decimals, <code>#</code> for comments):
+        <b>sectors</b>, <code>azimute_from, azimute_to, zenit_angle_max, zenit_angle_security, zenit_angle_free</code>, where
+        sectors left at ZA ≥ 85° are treated as <b>unmeasured</b> (“no limit data” rather than a false limit); or
+        <b>simple</b>, <code>azimute, zenit_angle_max</code>, one extreme limit per measured azimuth, <b>interpolated</b> in
+        between. Set the azimuth convention above to match your CSV. The README in the templates explains both.
       </div>
     </details>
   </section>
@@ -786,7 +818,7 @@ const SITES=[
  ["Other","Palomar — California",33.3564,-116.8650,1712,-480],
 ];
 let siteTZ=-180;
-let SECTORS=[], liveMode=true, tickTimer=null, refreshTimer=null;
+let SECTORS=[], POINTS=[], ALTLIM={lo:0,hi:90}, liveMode=true, tickTimer=null, refreshTimer=null;
 let tA_ts=null, tA_label="Time to limit", tB_ts=null, tB_label="Observable in", lastCtx=null, plotGeom=null;
 
 /* ---- parsing ------------------------------------------------------------- */
@@ -901,23 +933,50 @@ function parAngle(haDeg,decDeg,latDeg){ return Math.atan2(Math.sin(haDeg*D2R),
 function skyLabel(sa){ return sa>0?"daylight":sa>-6?"civil twilight":sa>-12?"nautical twilight":sa>-18?"astronomical twilight":"night"; }
 
 /* ---- limits + darkness --------------------------------------------------- */
-function parseCSV(text){ const rows=[];
-  for(let line of text.split(/\r?\n/)){ line=line.trim(); if(!line||line[0]==="#") continue;
-    const c=line.split(",").map(x=>x.trim()); if(isNaN(parseFloat(c[0]))||c.length<5) continue;
-    const [f,t,zmax,zsec,zfree]=c.map(Number); if([f,t,zmax,zsec,zfree].some(v=>!isFinite(v))) continue;
-    rows.push({from:norm360(f),to:(norm360(t)===0?360:norm360(t)),zmax,zsec,zfree}); }
-  return rows; }
+/* Two table formats, told apart by their number of columns (a header line is optional):
+   sectors (5): azimute_from, azimute_to, zenit_angle_max, zenit_angle_security, zenit_angle_free
+   simple  (2): azimute, zenit_angle_max  -- one limit per measured azimuth, linear in between.
+   "#" starts a comment, to the end of the line; a dot is the decimal separator. */
+function parseLimits(text){
+  const sectors=[], points=[]; let kind=null, skipped=0;
+  for(const raw of String(text).split(/\r?\n/)){
+    const line=raw.replace(/#.*/,"").trim().replace(/,+$/,"").trim(); if(!line) continue;
+    const c=line.split(",").map(x=>x.trim());
+    if(isNaN(parseFloat(c[0]))){                       // a header (before the data): its width says the format
+      if(points.length||sectors.length) skipped++; else if(!kind) kind=c.length===2?"points":c.length>=5?"sectors":null;
+      continue; }
+    if(!kind) kind=c.length===2?"points":c.length>=5?"sectors":null;
+    const v=c.map(Number);
+    if(kind==="points"&&c.length===2&&v.every(isFinite)&&v[1]>=0&&v[1]<=90) points.push({az:norm360(v[0]),zmax:v[1]});
+    else if(kind==="sectors"&&c.length>=5&&v.slice(0,5).every(isFinite)){ const [f,t,zmax,zsec,zfree]=v;
+      sectors.push({from:norm360(f),to:(norm360(t)===0?360:norm360(t)),zmax,zsec,zfree}); }
+    else skipped++;
+  }
+  points.sort((a,b)=>a.az-b.az);
+  return {kind, rows:kind==="points"?points:kind==="sectors"?sectors:[], skipped}; }
+const hasTable=()=>SECTORS.length>0||POINTS.length>0;
+const altOn=()=>ALTLIM.lo>0||ALTLIM.hi<90;
+// the simple format's limit at azimuth az: linear between the neighbouring points, round through North
+function interpZ(az,P=POINTS){ const n=P.length; if(n===1) return P[0].zmax;
+  const j=P.findIndex(p=>p.az>az), a=j<=0?P[n-1]:P[j-1], b=j<=0?P[0]:P[j];
+  const a0=a.az, b0=b.az>a0?b.az:b.az+360, x=az<a0?az+360:az;
+  return b0===a0?a.zmax:a.zmax+(x-a0)/(b0-a0)*(b.zmax-a.zmax); }
 function lookup(azDeg){ const az=norm360(azDeg);
+  if(POINTS.length){ const z=interpZ(az); return {zmax:z,zsec:z,zfree:z,simple:true}; }
   for(const s of SECTORS){ if(s.from<=s.to){ if(az>=s.from&&az<s.to) return s; } else { if(az>=s.from||az<s.to) return s; } }
   for(const s of SECTORS){ if(s.to===360&&az>=s.from) return s; } return null; }
 function classify(za,alt,sector){
-  if(!SECTORS.length) return {level:"none",label:"NO LIMIT DATA",reason:"no pointing limits loaded"};
-  if(!sector)  return {level:"none",label:"NO LIMIT DATA",reason:"azimuth not in the limits table"};
+  const tbl=hasTable(), aon=altOn();
+  if(!tbl&&!aon) return {level:"none",label:"NO LIMIT DATA",reason:"no pointing limits loaded"};
   if(alt<0)    return {level:"notvisible",label:"NOT VISIBLE",reason:"below horizon"};
-  if(sector.zmax>=NODATA_ZA) return {level:"none",label:"NO LIMIT DATA",reason:"no measured limit at this azimuth"};
-  if(za<=sector.zfree) return {level:"visible",label:"VISIBLE",reason:"clear of limits"};
+  if(aon&&alt<ALTLIM.lo) return {level:"notvisible",label:"NOT VISIBLE",reason:"below the "+ALTLIM.lo+"° altitude limit"};
+  if(aon&&alt>ALTLIM.hi) return {level:"notvisible",label:"NOT VISIBLE",reason:"above the "+ALTLIM.hi+"° altitude limit"};
+  if(!tbl)     return {level:"visible",label:"VISIBLE",reason:"within the altitude limits"};
+  if(!sector)  return {level:"none",label:"NO LIMIT DATA",reason:"azimuth not in the limits table"};
+  if(!sector.simple&&sector.zmax>=NODATA_ZA) return {level:"none",label:"NO LIMIT DATA",reason:"no measured limit at this azimuth"};
+  if(za<=sector.zfree) return {level:"visible",label:"VISIBLE",reason:sector.simple?"clear of the interpolated limit":"clear of limits"};
   if(za<sector.zmax)   return {level:"security",label:"SECURITY ZONE",reason:"caution band"};
-  return {level:"notvisible",label:"NOT VISIBLE",reason:"past the limit"}; }
+  return {level:"notvisible",label:"NOT VISIBLE",reason:sector.simple?"past the interpolated limit":"past the limit"}; }
 function sampleAt(date,ctx){ const p=observedAltAz(date,ctx); const pt=classify(p.za,p.alt,lookup(azConv(p.az))).level;
   return {alt:p.alt,za:p.za,pt,dark:sunAlt(date,ctx)<DARK}; }
 const combinedLv = s => (s.pt==="notvisible"||s.pt==="none") ? s.pt : (s.dark ? s.pt : "bright");
@@ -1244,8 +1303,8 @@ function render(){
   let summary; const obsNow=isObs(lvl);
   if(obsNow) summary="Observable now ("+sky+")."+(tB_ts?(" Window ends at <b>"+tagT(tB_ts)+"</b>."):"")+(tA_ts?(" Pointing limit at <b>"+tagT(tA_ts)+"</b>."):"");
   else if(lvl==="bright") summary="Pointable now, but the sky is "+sky+"."+(tA_ts?(" Pointing limit at <b>"+tagT(tA_ts)+"</b>."):"")+(tB_ts?(" Dark from <b>"+tagT(tB_ts)+"</b>."):"");
-  else if(lvl==="none") summary=SECTORS.length?"No measured limit at this azimuth — the tool can't confirm a pointing limit here."
-    :"No pointing limits loaded, so nothing is marked pointable. Load your telescope's limits CSV (<a href=\"#\" class=\"lim-open\">site settings</a>).";
+  else if(lvl==="none") summary=hasTable()?"No measured limit at this azimuth — the tool can't confirm a pointing limit here."
+    :"No pointing limits loaded, so nothing is marked pointable. Load your telescope's limits CSV (<a href=\"#\" class=\"lim-open\">site settings</a>) or set the altitude limits.";
   else summary="Not pointable now — past the limit or below the horizon."+(tA_ts?(" Pointable from <b>"+tagT(tA_ts)+"</b>."):"");
   $("summary").innerHTML=(tgtActive()&&TARGETS.length>1?"<b>"+escH(tgtActive().name)+":</b> ":"")+summary;
 
@@ -1294,6 +1353,8 @@ function sunCrossings(ctx,base,end,h){ const out=[]; let t0=base, a0=sunAlt(new 
     if((a0<0)!==(a<0)) out.push({t:t0+(t-t0)*a0/(a0-a),rising:a>a0}); t0=t; a0=a; }
   return out; }
 function drawAirmass(sc,refMs,ticks,ctx,others,act){
+  const NV=document.documentElement.classList.contains("night");    // night vision: dark day, light words
+  const LBL=NV?"#c3ccd8":"#3d4b5c", LBL2=NV?"#c3ccd8":"#33404f", HALO=NV?"rgba(10,17,40,.85)":"rgba(255,255,255,.9)";
   const cv=$("airmass"); const H=Math.round(cv.clientWidth*8/16);
   const {g,W}=setupCanvas(cv,H);
   const padL=PADL, padR=W-PADR_OFF, top=14, bot=H-22, base=sc.base, span=sc.end-sc.base;
@@ -1302,7 +1363,7 @@ function drawAirmass(sc,refMs,ticks,ctx,others,act){
   const ov=$("amOverlay"), dpr=window.devicePixelRatio||1;
   ov.style.height=H+"px"; ov.width=W*dpr; ov.height=H*dpr;
   { const go=ov.getContext("2d"); go.setTransform(dpr,0,0,dpr,0,0); go.clearRect(0,0,W,H); }
-  const DAY=[247,249,252], NIGHT=[10,17,40], MOON=[96,120,210], illum=moonIllum(new Date(refMs));
+  const DAY=NV?[70,74,82]:[247,249,252], NIGHT=[10,17,40], MOON=[96,120,210], illum=moonIllum(new Date(refMs));
   // sky colour sampled every ~2 px, painted as ONE gradient-filled rectangle: strips of their own
   // would meet at fractional device pixels at browser zooms like 110 % and leave light seams
   const skyGrad=g.createLinearGradient(padL,0,padR,0), nS=Math.max(2,Math.ceil((padR-padL)/2));
@@ -1311,6 +1372,15 @@ function drawAirmass(sc,refMs,ticks,ctx,others,act){
     if(sa<0){ const ma=moonAlt(dt,ctx); if(ma>0){ const tA=0.6*illum*Math.max(0,Math.min(1,ma/60))*sh; c=mix(c,MOON,tA); } }
     skyGrad.addColorStop(f,rgb(c)); }
   g.fillStyle=skyGrad; g.fillRect(padL,top,padR-padL,bot-top);
+  if(altOn()){                            // outside the altitude limits: hatched
+    const pc=document.createElement("canvas"); pc.width=pc.height=10; const q=pc.getContext("2d");
+    q.strokeStyle="rgba(226,161,35,.55)"; q.lineWidth=2.5; q.beginPath(); q.moveTo(-2,12); q.lineTo(12,-2); q.moveTo(8,12); q.lineTo(12,8); q.moveTo(-2,2); q.lineTo(2,-2); q.stroke();
+    g.save(); g.fillStyle=g.createPattern(pc,"repeat");
+    if(ALTLIM.lo>0) g.fillRect(padL,yA(ALTLIM.lo),padR-padL,yA(0)-yA(ALTLIM.lo));
+    if(ALTLIM.hi<90) g.fillRect(padL,yA(90),padR-padL,yA(ALTLIM.hi)-yA(90));
+    g.strokeStyle="rgba(176,118,10,.9)"; g.lineWidth=1.2;
+    for(const a of [ALTLIM.lo,ALTLIM.hi]) if(a>0&&a<90){ const py=Math.round(yA(a))+.5; g.beginPath(); g.moveTo(padL,py); g.lineTo(padR,py); g.stroke(); }
+    g.restore(); }
   g.lineWidth=1; g.strokeStyle="rgba(120,140,170,.42)"; g.setLineDash([4,4]);
   [30,60].forEach(a=>{ const py=yA(a)+.5; g.beginPath(); g.moveTo(padL,py); g.lineTo(padR,py); g.stroke(); });
   g.setLineDash([]); g.strokeStyle="rgba(120,140,170,.18)";
@@ -1326,18 +1396,18 @@ function drawAirmass(sc,refMs,ticks,ctx,others,act){
       g.save(); g.translate(px+(c.rising?-4:4),top+5); g.rotate(-Math.PI/2);
       g.font="600 10.5px "+FF; g.textAlign="right"; g.textBaseline=c.rising?"bottom":"top";
       const txt=name(c.rising)+" "+hmL(c.t);
-      g.lineWidth=3; g.strokeStyle=dark?"rgba(10,17,40,.85)":"rgba(255,255,255,.9)"; g.strokeText(txt,0,0);
+      g.lineWidth=3; g.strokeStyle=dark?"rgba(10,17,40,.85)":HALO; g.strokeText(txt,0,0);
       g.fillStyle=dark?"#d6deec":(h>-1?"#b85a1e":"#4c5d80"); g.fillText(txt,0,0); g.restore(); }); });
-  g.font="bold 11.5px "+FF; g.fillStyle="#3d4b5c"; g.textBaseline="middle"; g.textAlign="right";
+  g.font="bold 11.5px "+FF; g.fillStyle=LBL; g.textBaseline="middle"; g.textAlign="right";
   [0,30,60,90].forEach(a=> g.fillText(a+"°",padL-6,yA(a)));
   g.textAlign="left";
   [1,1.2,1.4,1.6,1.8,2,2.5,3].forEach(m=>{ const a=90-Math.acos(1/m)*R2D, py=yA(a);
     g.strokeStyle="rgba(110,128,152,.75)"; g.lineWidth=1.2; g.beginPath(); g.moveTo(padR,py); g.lineTo(padR+5,py); g.stroke();
-    g.fillStyle="#3d4b5c"; g.fillText(m.toFixed(1).replace(/\.0$/,""),padR+8,py); });
-  g.font="bold 12.5px "+FF; g.fillStyle="#33404f";
+    g.fillStyle=LBL; g.fillText(m.toFixed(1).replace(/\.0$/,""),padR+8,py); });
+  g.font="bold 12.5px "+FF; g.fillStyle=LBL2;
   g.save(); g.translate(12,(top+bot)/2); g.rotate(-Math.PI/2); g.textAlign="center"; g.fillText("altitude",0,0); g.restore();
   g.save(); g.translate(W-11,(top+bot)/2); g.rotate(Math.PI/2); g.textAlign="center"; g.fillText("airmass",0,0); g.restore();
-  g.font="bold 11.5px "+FF; g.fillStyle="#3d4b5c"; g.textBaseline="alphabetic";
+  g.font="bold 11.5px "+FF; g.fillStyle=LBL; g.textBaseline="alphabetic";
   ticks.forEach(t=>{ const px=x(t); g.textAlign=px<padL+14?"left":px>padR-14?"right":"center"; g.fillText(pad(lp(t).getUTCHours())+"h",px,H-5); });
   g.strokeStyle="#e0524f"; g.lineWidth=1.6; g.setLineDash([5,4]); g.beginPath();
   let stM=false, peak=-99, ppx=0, ppy=0;
@@ -1406,12 +1476,29 @@ function buildScopeSelect(){ const sel=$("scope"); const groups={};
 function applyScope(){ const v=$("scope").value; if(v==="custom") return;
   const s=SITES[+v]; $("lat").value=s[2]; $("lon").value=s[3]; $("alt").value=s[4]; siteTZ=s[5]; render(); }
 const LIM_STORE="skybound.limits.v1";
-function limLabel(label){ $("csvName").textContent=label; $("limName").textContent=label; $("csvReset").hidden=!SECTORS.length; }
-function setCSV(text,label,quiet){ const parsed=parseCSV(text); if(!parsed.length){ if(!quiet) alert("No usable rows found in that CSV."); return false; }
-  SECTORS=parsed; limLabel(label);
+function limLabel(label,skipped){ const tag=POINTS.length?label+" · "+POINTS.length+" azimuths, interpolated":label;
+  $("csvName").textContent=tag; $("limName").textContent=tag; $("csvReset").hidden=!hasTable();
+  const m=$("limMsg"), notes=[];
+  if(POINTS.length) notes.push("<b>Simple table:</b> one limit per listed azimuth, with no security zone. Between the listed azimuths the limit is "
+    +"<b>interpolated</b> linearly, so check it where the horizon changes quickly, and add azimuths there.");
+  if(skipped) notes.push(skipped+" line"+(skipped>1?"s":"")+" of the file could not be read and "+(skipped>1?"were":"was")+" skipped (see the README in <i>Download template</i>).");
+  m.innerHTML=notes.join(" "); m.hidden=!notes.length; }
+function setCSV(text,label,quiet){ const r=parseLimits(text);
+  if(!r.rows.length){ if(!quiet) alert("No usable rows found in that CSV. A limits table has 5 columns (sectors) or 2 (azimuth and zenith angle), "
+    +"with a dot for decimals: see the README in Download template."); return false; }
+  SECTORS=r.kind==="sectors"?r.rows:[]; POINTS=r.kind==="points"?r.rows:[]; limLabel(label,r.skipped);
   if(!quiet) try{ localStorage.setItem(LIM_STORE,JSON.stringify({text,label})); }catch(e){ /* this visit only */ }
   render(); return true; }
-function clearCSV(){ SECTORS=[]; limLabel("none loaded"); try{ localStorage.removeItem(LIM_STORE); }catch(e){} render(); }
+function clearCSV(){ SECTORS=[]; POINTS=[]; limLabel("none loaded"); try{ localStorage.removeItem(LIM_STORE); }catch(e){} render(); }
+/* the altitude limits: the same lowest and highest altitude at every azimuth (0 to 90 = off) */
+const ALT_STORE="skybound.altlim.v1";
+function altVals(){ const a=+$("altLo").value, b=+$("altHi").value; return a<=b?[a,b]:[b,a]; }
+function altShow(){ const [a,b]=altVals(); $("altFill").style.left=(a/90*100)+"%"; $("altFill").style.width=((b-a)/90*100)+"%";
+  $("altVal").textContent=a===0&&b===90?"0° to 90° · off":a+"° to "+b+"°"; }
+function altApply(){ const [a,b]=altVals(); ALTLIM={lo:a,hi:b}; altShow();
+  try{ localStorage.setItem(ALT_STORE,JSON.stringify(ALTLIM)); }catch(e){ /* this visit only */ } render(); }
+for(const id of ["altLo","altHi"]){ $(id).addEventListener("input",altShow); $(id).addEventListener("change",altApply); }
+$("altReset").addEventListener("click",()=>{ $("altLo").value=0; $("altHi").value=90; altApply(); });
 function shiftWhen(days,months){ let ms=parseISO($("when").value); const d=lp(ms);
   ms=Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+months,d.getUTCDate()+days,d.getUTCHours(),d.getUTCMinutes(),d.getUTCSeconds())-siteTZ*60000;
   liveMode=false; $("when").value=fmtISO(ms); render(); }
@@ -1422,15 +1509,8 @@ $("tgtList").addEventListener("click",e=>{ const u=e.target.closest("[data-use]"
 $("amTgtLegend").addEventListener("click",e=>{ const u=e.target.closest("[data-use]"); if(u) tgtUse(+u.dataset.use); });
 $("scope").addEventListener("change",applyScope);
 $("azconv").addEventListener("change",render);
-const TEMPLATE_CSV=
-`# SkyBound telescope limits template. One row per azimuth sector (they should tile 0-360; a row may wrap North, e.g. 350,10).
-# azimuth in the convention set in the app; zenith angle in degrees, 0 at the zenith (90 = horizon).
-# zenit_angle_free  = still fully within limits (clear)
-# zenit_angle_max   = the hard pointing limit (past it = not reachable)
-# zenit_angle_security = a caution threshold between free and max
-# Leave a sector at zenit_angle_max = 90 (or >=85) where you have no measured mount limit -> SkyBound shows "no limit data" there.
-# The rows below are an EXAMPLE, not a real telescope: replace them with your own limits.
-azimute_from,azimute_to,zenit_angle_max,zenit_angle_security,zenit_angle_free
+/* ---- limits templates: one ZIP with both formats and a README ---------------- */
+const TEMPLATE_SECTORS=`azimute_from,azimute_to,zenit_angle_max,zenit_angle_security,zenit_angle_free
 0,45,58,52,45
 45,90,75,70,65
 90,135,75,70,65
@@ -1440,9 +1520,101 @@ azimute_from,azimute_to,zenit_angle_max,zenit_angle_security,zenit_angle_free
 270,315,75,70,65
 315,360,58,52,45
 `;
-function downloadCSV(text,name){ const b=new Blob([text],{type:"text/csv"}); const u=URL.createObjectURL(b);
+const TEMPLATE_SIMPLE=`azimute,zenit_angle_max
+0,60
+45,75
+90,80
+135,80
+180,78
+225,75
+270,70
+315,65
+`;
+const TEMPLATE_README=`SkyBound pointing-limit tables
+==============================
+
+SkyBound reads two kinds of table with the same "Load limits CSV..." button and
+tells them apart by their number of columns. Use either one. The rows in both
+templates are an EXAMPLE, not a real telescope: replace them with your own limits.
+
+General rules (both formats)
+----------------------------
+- Plain text, one row per line, values separated by commas.
+- A dot is the decimal separator: 75.5, not 75,5 (commas separate the columns).
+- Angles in degrees. Zenith angle: 0 at the zenith, 90 at the horizon.
+- Azimuth in the convention chosen in SkyBound (Site coordinates, pointing limits &
+  coordinate reduction > Azimuth convention). The default is North = 0, increasing
+  toward East.
+- A first line with the column names (a header) is optional.
+- Comments: "#" starts a comment that runs to the end of the line. Comment lines and
+  blank lines are ignored. For example:
+      # OPD 1.6 m, measured on 2026-11-17
+      90,55   # east: the horizon profile
+- A line that cannot be read is skipped, and SkyBound says how many were.
+
+1. Sector table: skybound_limits_template_sectors.csv
+-----------------------------------------------------
+Columns: azimute_from, azimute_to, zenit_angle_max, zenit_angle_security, zenit_angle_free
+
+- One row per azimuth sector, from azimute_from up to (not including) azimute_to.
+  The sectors should cover 0 to 360. A row may wrap through North (350,10), and
+  azimute_to = 0 is read as 360. Where sectors overlap, the first matching row counts.
+- zenit_angle_free: up to this zenith angle the target is pointable.
+- zenit_angle_max: the hard pointing limit; past it the target is not reachable.
+  Between zenit_angle_free and zenit_angle_max SkyBound shows the security zone.
+- zenit_angle_security: a caution threshold between free and max. SkyBound reads it,
+  but draws the security zone from zenit_angle_free to zenit_angle_max.
+- Unmeasured sectors: a sector whose zenit_angle_max is 85 or more counts as not
+  measured. SkyBound shows "no limit data" there instead of a limit it cannot confirm.
+
+2. Simple table: skybound_limits_template_simple.csv
+----------------------------------------------------
+Columns: azimute, zenit_angle_max
+
+- One row per measured azimuth, in any order: the largest zenith angle the telescope
+  can reach there (its extreme limit). There is no security zone.
+- Between two listed azimuths SkyBound INTERPOLATES the limit linearly, round through
+  North after the last row; a single row gives the same limit everywhere. The
+  interpolation can be wrong where the real limit changes abruptly (a building, the
+  edge of a dome slit): list more azimuths there.
+- Every row counts as measured: 90 means the telescope can point down to the horizon
+  at that azimuth.
+
+Altitude limits
+---------------
+SkyBound also has an altitude slider (Observatory & night). It sets the same lowest
+and highest altitude for every azimuth. With no table loaded it sets the limits on its
+own; with a table, both apply and the stricter one decides.
+`;
+// a ZIP of text files, stored without compression (no library needed)
+function makeZip(files){
+  const enc=new TextEncoder(), crcT=new Uint32Array(256);
+  for(let n=0;n<256;n++){ let c=n; for(let k=0;k<8;k++) c=c&1?0xEDB88320^(c>>>1):c>>>1; crcT[n]=c>>>0; }
+  const crc=b=>{ let c=0xFFFFFFFF; for(const x of b) c=crcT[(c^x)&255]^(c>>>8); return (c^0xFFFFFFFF)>>>0; };
+  const d=new Date(), dt=((d.getHours()<<11)|(d.getMinutes()<<5)|(d.getSeconds()>>1))&0xFFFF,
+        dd=(((d.getFullYear()-1980)<<9)|((d.getMonth()+1)<<5)|d.getDate())&0xFFFF;
+  const parts=[], cent=[]; let off=0;
+  for(const [name,text] of files){
+    const nm=enc.encode(name), data=enc.encode(text), c=crc(data);
+    const h=new DataView(new ArrayBuffer(30));
+    [[0,0x04034b50,4],[4,20,2],[6,0x0800,2],[8,0,2],[10,dt,2],[12,dd,2],[14,c,4],[18,data.length,4],[22,data.length,4],[26,nm.length,2],[28,0,2]]
+      .forEach(([o,v,n])=>n===4?h.setUint32(o,v,true):h.setUint16(o,v,true));
+    const ch=new DataView(new ArrayBuffer(46));
+    [[0,0x02014b50,4],[4,20,2],[6,20,2],[8,0x0800,2],[10,0,2],[12,dt,2],[14,dd,2],[16,c,4],[20,data.length,4],[24,data.length,4],[28,nm.length,2],
+     [30,0,2],[32,0,2],[34,0,2],[36,0,2],[38,0,4],[42,off,4]].forEach(([o,v,n])=>n===4?ch.setUint32(o,v,true):ch.setUint16(o,v,true));
+    parts.push(new Uint8Array(h.buffer),nm,data); cent.push(new Uint8Array(ch.buffer),nm);
+    off+=30+nm.length+data.length; }
+  const csize=cent.reduce((a,b)=>a+b.length,0), e=new DataView(new ArrayBuffer(22));
+  [[0,0x06054b50,4],[4,0,2],[6,0,2],[8,files.length,2],[10,files.length,2],[12,csize,4],[16,off,4],[20,0,2]]
+    .forEach(([o,v,n])=>n===4?e.setUint32(o,v,true):e.setUint16(o,v,true));
+  return new Blob([...parts,...cent,new Uint8Array(e.buffer)],{type:"application/zip"}); }
+function downloadBlob(b,name){ const u=URL.createObjectURL(b);
   const a=document.createElement("a"); a.href=u; a.download=name; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(u); }
-$("csvTemplate").addEventListener("click",()=>downloadCSV(TEMPLATE_CSV,"skybound_limits_template.csv"));
+function downloadCSV(text,name){ downloadBlob(new Blob([text],{type:"text/csv"}),name); }
+$("csvTemplate").addEventListener("click",()=>downloadBlob(makeZip([
+  ["README.txt",TEMPLATE_README],
+  ["skybound_limits_template_sectors.csv",TEMPLATE_SECTORS],
+  ["skybound_limits_template_simple.csv",TEMPLATE_SIMPLE]]),"skybound_limits_templates.zip"));
 $("darkLimit").addEventListener("change",()=>{ DARK=parseFloat($("darkLimit").value); render(); });
 $("prevMon").addEventListener("click",()=>shiftWhen(0,-1));
 $("prevDay").addEventListener("click",()=>shiftWhen(-1,0));
@@ -1483,12 +1655,22 @@ buildScopeSelect();
 $("when").value=fmtISO(Date.now());
 tgtRestore();                          // first: a redraw stores the list, so it must be back in place
 try{ const v=JSON.parse(localStorage.getItem(LIM_STORE)||"null"); if(v&&v.text) setCSV(v.text,v.label||"your limits",true); }catch(e){ /* none kept */ }
+try{ const v=JSON.parse(localStorage.getItem(ALT_STORE)||"null");
+  if(v&&isFinite(v.lo)&&isFinite(v.hi)){ $("altLo").value=v.lo; $("altHi").value=v.hi; const [a,b]=altVals(); ALTLIM={lo:a,hi:b}; } }catch(e){ /* none kept */ }
+altShow();
+/* night vision, remembered in this browser */
+const NIGHT_STORE="skybound.night.v1";
+function setNight(on){ document.documentElement.classList.toggle("night",on); $("nightBtn").setAttribute("aria-pressed",String(on));
+  $("nightBtn").textContent=on?"Day view":"Night vision";
+  try{ localStorage.setItem(NIGHT_STORE,on?"1":"0"); }catch(e){ /* this visit only */ } }
+$("nightBtn").addEventListener("click",()=>{ setNight(!document.documentElement.classList.contains("night")); render(); });
+try{ if(localStorage.getItem(NIGHT_STORE)==="1") setNight(true); }catch(e){ /* none kept */ }
 render();
 </script>
-<script src="js/lookup.js?v=1.3.1"></script>
-<script src="js/fov.js?v=1.3.1"></script>
-<script src="js/hips.js?v=1.3.1"></script>
-<script src="js/engine.js?v=1.3.1"></script>
-<script src="js/field.js?v=1.3.1"></script>
+<script src="js/lookup.js?v=1.4.0"></script>
+<script src="js/fov.js?v=1.4.0"></script>
+<script src="js/hips.js?v=1.4.0"></script>
+<script src="js/engine.js?v=1.4.0"></script>
+<script src="js/field.js?v=1.4.0"></script>
 </body>
 </html>

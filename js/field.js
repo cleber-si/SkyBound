@@ -31,7 +31,9 @@ const Field = (() => {
     ["CDS/P/DECaPS/DR2/color", "DECaPS2 colour · southern plane"],
     ["CDS/P/2MASS/color", "2MASS colour · J H K"],
     ["CDS/P/allWISE/color", "AllWISE colour · infrared"],
+    ["none", "No image · Gaia stars only"],
   ];
+  const NO_IMAGE = "none";                             // no sky image at all: faster, and nothing to download
   const surveyName = (id) => (SURVEYS.find((x) => x[0] === id) || [id, id])[1].split(" · ")[0];
   const HELPER = "http://127.0.0.1:8417";
   const MIN_HELPER = "0.13.0";          // ... and any instrument's FoV (POST /api/fov)
@@ -1117,6 +1119,14 @@ const Field = (() => {
     st.skyTimer = setTimeout(() => {
       const js = st.js, v = st.v;
       if (!js || !v) return;
+      if (skySurvey() === NO_IMAGE) {                 // the Gaia stars alone
+        if (st.sky && st.sky.jobs) for (const j of st.sky.jobs) j.cancel();
+        clearTimeout(st.skyWait); st.sky = null;
+        el("fLayImg").innerHTML = "";
+        el("fImgNote").textContent = "Gaia stars only (no sky image) · N up, E left"; el("fImgNote").title = "";
+        if (st.imgOK !== false) { st.imgOK = false; redraw(); }
+        return;
+      }
       const need = v.half * 1.1, cur = st.sky;
       if (cur && Math.abs(v.x - cur.x) + need <= cur.W / 2 && Math.abs(v.y - cur.y) + need <= cur.W / 2) return;
       if (cur && cur.W >= SKY_MAX * 60 && Math.abs(v.x - cur.x) < 1 && Math.abs(v.y - cur.y) < 1) return;

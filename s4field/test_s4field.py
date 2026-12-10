@@ -1045,7 +1045,7 @@ class TestServe(unittest.TestCase):
         self.assertIn(b"SkyBound", body)
         code, ctype, _ = self.raw("/js/field.js")
         self.assertEqual((code, ctype.split(";")[0]), (200, "text/javascript"))
-        self.assertEqual(self.raw("/js/field.js?v=1.3.1")[0], 200)          # the page asks with ?v=
+        self.assertEqual(self.raw("/js/field.js?v=1.4.0")[0], 200)          # the page asks with ?v=
         # nothing outside the folder, no hidden files, no unknown types
         for bad in ("/../../etc/passwd", "/%2e%2e/%2e%2e/etc/passwd", "/.git/config", "/s4field/s4field.pyc"):
             self.assertEqual(self.raw(bad)[0], 404, bad)
@@ -1305,6 +1305,27 @@ class TestFilters(unittest.TestCase):
                               airmass=1.06, fwhm_plan=2.49, fwhm_best=2.49,
                               filters=frozenset(set(F.FILTERS) - {"trails"}))
         self.assertFalse(no_trails.settings.smear)
+
+
+class TestLimitTemplates(unittest.TestCase):
+    # the limits templates in index.html: no comments (those are in the README), the right columns
+    def test_templates(self):
+        import re
+        root = F.site_root()
+        if root is None:
+            self.skipTest("s4field.py is not inside a SkyBound folder")
+        with open(os.path.join(root, "index.html"), encoding="utf-8") as f:
+            page = f.read()
+        for name, ncol in (("TEMPLATE_SECTORS", 5), ("TEMPLATE_SIMPLE", 2)):
+            text = re.search(name + r"=`([^`]*)`", page).group(1)
+            lines = [ln for ln in text.splitlines() if ln.strip()]
+            self.assertFalse([ln for ln in lines if "#" in ln], name)
+            rows = [[float(x) for x in ln.split(",")] for ln in lines[1:]]
+            self.assertTrue(rows and all(len(r) == ncol for r in rows), name)
+            self.assertTrue(all(0 <= z <= 90 for r in rows for z in r[2 if ncol == 5 else 1:]), name)
+        readme = re.search(r"TEMPLATE_README=`([^`]*)`", page).group(1)
+        for word in ("skybound_limits_template_sectors.csv", "skybound_limits_template_simple.csv", "#", "dot"):
+            self.assertIn(word, readme)
 
 
 class TestPageVersion(unittest.TestCase):
