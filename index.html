@@ -120,6 +120,16 @@
   .trow .tb{flex:none;width:26px;text-align:center;border:0;background:none;color:var(--grey-2);cursor:pointer;padding:4px 0;font-size:13px;line-height:1}
   .trow .tb-sp{cursor:default}
   .trow .tb:hover{color:var(--ink)} .trow .tb.tx{font-size:15px} .trow .tb.tx:hover{color:var(--red)}
+  .trow .tb.tm{width:20px;font-size:11px} .trow .tb.tm[aria-expanded="true"]{color:var(--ink)}
+  .tmenu{position:fixed;z-index:60;min-width:228px;max-width:290px;background:#fff;border:1px solid var(--line);border-radius:9px;
+    box-shadow:0 8px 24px rgba(15,23,42,.16);padding:4px}
+  .tmenu[hidden]{display:none}
+  .tmenu button{display:block;width:100%;text-align:left;font:inherit;font-size:13px;border:0;background:none;color:var(--ink);
+    cursor:pointer;padding:6px 9px;border-radius:6px;line-height:1.3}
+  .tmenu button:hover,.tmenu button:focus-visible{background:#eef3fa;outline:0}
+  .tmenu button small{display:block;color:var(--grey);font-size:11.5px}
+  .tmenu button.arm{color:var(--red);font-weight:650}
+  .tmenu .tm-head{font-size:11.5px;color:var(--grey);padding:4px 9px 3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .trow .tren{flex:1;min-width:0;font:inherit;font-size:13px;padding:3px 6px;margin:2px 4px}
   .tl-foot{display:flex;flex-wrap:wrap;gap:2px 12px;margin-top:6px}
   .tl-foot button{font:inherit;font-size:12px;border:0;background:none;color:var(--grey);text-decoration:underline;cursor:pointer;padding:2px 0}
@@ -599,7 +609,7 @@
     <div class="sub">Where the mount can go — <em>anytime, anywhere</em>.</div>
   </div>
   <div class="hdr-right">
-    <div class="ver">v1.14.1</div>
+    <div class="ver">v1.15.0</div>
     <div class="sig">By <strong>Cleber Silva</strong> · UFC/MALTED · <a href="https://github.com/cleber-si/skybound" target="_blank" rel="noopener">source</a></div>
   </div>
 </header>
@@ -661,6 +671,7 @@
       <input type="hidden" id="ra"><input type="hidden" id="dec">
       <input type="search" class="tl-filter" id="tgtFilter" placeholder="filter the list" aria-label="filter the target list" hidden>
       <ul class="tlist" id="tgtList"></ul>
+      <div class="tmenu" id="tgtMenu" role="menu" hidden></div>
       <div class="tl-foot" id="tgtFoot"></div>
       <div class="prec-box" id="precBox"></div>
       <input type="file" id="tgtFile" accept=".csv,.txt,.tsv,text/csv,text/plain" hidden>
@@ -1173,7 +1184,7 @@
 
 <!-- each file is asked for with ?v=<version>, so a new version never mixes with files
      the browser kept from an older one: change it with the header's version -->
-<script src="js/sites.js?v=1.14.1"></script>
+<script src="js/sites.js?v=1.15.0"></script>
 <script>
 "use strict";
 /* Numbers use the dot: a decimal comma typed or pasted into a number field (or RA/Dec) becomes a dot.
@@ -1431,6 +1442,7 @@ let SB_STATE=null;   // {refMs, ctx, cw} of the last render -- read by js/field.
 // reads. Status, timers, timeline and comparison field follow it; the plot shows them all.
 const TGT_COL=["#5aa9e6","#f0a23a","#a77bf3","#1fb39f","#e8689f","#86b83a","#5f7cf0","#c08a5a"];
 let TARGETS=[], ACTIVE=-1, nAnon=0, nCol=0;
+const TMENU={i:-1,t:null,armT:0};          // the target menu open (▾): its row and target
 const tgtActive=()=>TARGETS[ACTIVE]||null;
 function tgtFind(ra,dec){              // ra in hours, dec in degrees; same star within 1"
   return TARGETS.findIndex(t=>Math.abs(t.dec-dec)<1/3600 && Math.abs((((t.ra-ra)*15%360)+540)%360-180)*Math.cos(dec*D2R)<1/3600); }
@@ -1461,6 +1473,62 @@ function tgtDel(i){
   render(); }
 function tgtClear(){ TARGETS=[]; ACTIVE=-1; nAnon=0; nCol=0;
   $("ra").value=""; $("dec").value=""; $("tMsg").innerHTML=""; render(); }
+
+/* ---- a target's menu (▾ beside its ×): remove it; remove and forget it; download its star list again ---- */
+function tmenuOpen(i,btn){
+  const t=TARGETS[i]; if(!t) return;
+  tmenuClose(); TMENU.i=i; TMENU.t=t;
+  const M=$("tgtMenu"), nm=escH(t.name);
+  M.innerHTML='<div class="tm-head">'+nm+'</div>'
+    +'<button type="button" role="menuitem" data-act="del">Remove from the list</button>'
+    +'<button type="button" role="menuitem" data-act="forget">Remove and forget<small>also what this browser and s4field keep for it: its looked-up name, star lists, mosaics</small></button>'
+    +'<button type="button" role="menuitem" data-act="refresh">Download its star list again<small>a fresh copy from Gaia, shown in the comparison field</small></button>';
+  M.hidden=false; btn.setAttribute("aria-expanded","true");
+  tmenuPlace(); M.querySelector("button").focus(); }
+// under its ▾ (above it near the bottom of the window); it follows the button when anything scrolls,
+// and closes once the button is out of sight
+function tmenuPlace(){
+  const M=$("tgtMenu"), btn=$("tgtList").querySelector('[data-menu="'+TMENU.i+'"]'); if(M.hidden) return;
+  const r=btn&&btn.getBoundingClientRect(), L=$("tgtList").getBoundingClientRect();
+  if(!r||!r.width||r.bottom<L.top||r.top>L.bottom||r.bottom<0||r.top>innerHeight){ tmenuClose(); return; }
+  const w=M.offsetWidth, h=M.offsetHeight;
+  M.style.left=Math.max(6,Math.min(innerWidth-w-6,r.right-w))+"px";
+  M.style.top=(r.bottom+4+h>innerHeight-6?Math.max(6,r.top-4-h):r.bottom+4)+"px"; }
+function tmenuClose(focus){
+  const M=$("tgtMenu"); if(M.hidden) return;
+  clearTimeout(TMENU.armT); M.hidden=true; M.innerHTML="";
+  const b=$("tgtList").querySelector('[data-menu="'+TMENU.i+'"]'); if(b){ b.setAttribute("aria-expanded","false"); if(focus) b.focus(); }
+  TMENU.i=-1; TMENU.t=null; }
+const plN=(n,w)=>n+" "+w+(n===1?"":"s");
+async function tgtForget(i){
+  const t=TARGETS[i]; if(!t) return;
+  const snap={name:t.name,named:t.named,byCoords:t.byCoords,raTxt:t.raTxt,decTxt:t.decTxt}, nm=escH(t.name);
+  tgtDel(i);
+  let name=false;
+  if(snap.named&&!snap.byCoords&&typeof Lookup!=="undefined"){ name=!!Lookup.recall(snap.name); Lookup.forget(snap.name); }
+  tMsgSet("","<b>"+nm+"</b> removed; forgetting what is kept for it…");
+  let r={mosaics:0,helper:null,browser:null};
+  try{ if(typeof Field!=="undefined"&&Field.forgetStars) r=await Field.forgetStars(snap); }catch(e){ /* the rest is gone */ }
+  const files=(typeof r.helper==="number"?r.helper:0)+(typeof r.browser==="number"?r.browser:0), what=[];
+  if(name) what.push("its looked-up name");
+  if(r.mosaics) what.push(plN(r.mosaics,"mosaic"));
+  if(files) what.push(plN(files,"star-list file"));
+  const left=r.helper==="down"?" s4field on this computer did not answer: the star list it keeps in <code>cones/</code> stays."
+    :r.helper==="old"?" s4field on this computer is older than 0.19.0, which deletes star lists from here: the one it keeps stays."
+    :r.helper==="error"||r.browser==="error"?" A star list could not be deleted.":"";
+  tMsgSet(left?"bad":"","<b>"+nm+"</b> removed and forgotten"+(what.length?": "+what.join(", ").replace(/, ([^,]*)$/," and $1")+".":" (nothing else was kept for it).")+left);
+  if(window.Kept) Kept.show(); }
+async function tgtRefresh(i){
+  const t=TARGETS[i]; if(!t) return;
+  if(i!==ACTIVE) tgtUse(i);
+  const nm=escH(t.name);
+  if(typeof Field==="undefined"||!Field.refreshStars){ tMsgSet("bad","The comparison field is not available here."); return; }
+  tMsgSet("","Downloading the star list of <b>"+nm+"</b> again (see the comparison field)…");
+  const r=await Field.refreshStars();
+  if(TARGETS[ACTIVE]!==t) return;                      // another target chosen meanwhile: its own message
+  tMsgSet(r.ok?"":"bad",r.ok?"<b>"+nm+"</b>: star list downloaded again, now in the comparison field."
+    :r.why==="no source"?"Downloading a star list needs s4field, on this computer or in this browser: see the comparison field."
+    :"<b>"+nm+"</b>: the star list could not be downloaded again (see the comparison field). The one kept is still used."); }
 
 /* ---- the list kept in this browser, saved to and loaded from a file ------- */
 // A file is CSV (or tab/semicolon separated): name,ra,dec, one target per row, J2000.
@@ -1557,12 +1625,14 @@ function tgtUI(){                      // the list (the one target selector), th
       +'<button type="button" class="tsel" data-use="'+i+'" title="select '+nm+'"'+(on?' aria-current="true"':'')+'><i class="tdot" style="background:'+t.col+'"></i><span class="tn">'+nm+'</span></button>'
       +(canRename(t)?'<button type="button" class="tb" data-ren="'+i+'" title="rename" aria-label="rename '+nm+'">✎</button>'
         :'<span class="tb tb-sp" title="a looked-up name: not renamed"></span>')
+      +'<button type="button" class="tb tm" data-menu="'+i+'" title="more: forget it, download its star list again" aria-label="more for '+nm+'" aria-haspopup="menu" aria-expanded="'+(TMENU.i===i?"true":"false")+'">▾</button>'
       +'<button type="button" class="tb tx" data-del="'+i+'" title="remove" aria-label="remove '+nm+'">×</button></li>'; }).join("");
   L.classList.toggle("filtering",!!fk);
   tgtStore();
   // rebuild only on a change: a redraw between mouse-down and mouse-up (a box losing focus
   // fires one) would replace the button under the pointer and swallow the click
   setHTML(L,html);
+  if(TMENU.i>=0&&TARGETS[TMENU.i]!==TMENU.t) tmenuClose();    // its target moved or went
   if(ACTIVE!==L._act){ L._act=ACTIVE; const r=L.querySelector(".trow.on");     // the selected row in sight, in the list only
     if(r){ if(r.offsetTop<L.scrollTop) L.scrollTop=r.offsetTop;
       else if(r.offsetTop+r.offsetHeight>L.scrollTop+L.clientHeight) L.scrollTop=r.offsetTop+r.offsetHeight-L.clientHeight; } }
@@ -2098,8 +2168,28 @@ $("altReset").addEventListener("click",()=>{ $("altLo").value=0; $("altHi").valu
 function shiftWhen(days,months){ let ms=parseISO($("when").value); const d=lp(ms);
   ms=fromLocal(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+months,d.getUTCDate()+days,d.getUTCHours(),d.getUTCMinutes(),d.getUTCSeconds()));
   liveMode=false; $("when").value=fmtISO(ms); render(); }
-$("tgtList").addEventListener("click",e=>{ const u=e.target.closest("[data-use]"), d=e.target.closest("[data-del]"), r=e.target.closest("[data-ren]");
+$("tgtList").addEventListener("click",e=>{ const u=e.target.closest("[data-use]"), d=e.target.closest("[data-del]"), r=e.target.closest("[data-ren]"), m=e.target.closest("[data-menu]");
+  if(m){ if(TMENU.i===+m.dataset.menu) tmenuClose(); else tmenuOpen(+m.dataset.menu,m); return; }
   if(d) tgtDel(+d.dataset.del); else if(r) tgtRenameStart(+r.dataset.ren); else if(u) tgtUse(+u.dataset.use); });
+// the target menu: its items, keys, and closing it
+$("tgtMenu").addEventListener("click",e=>{
+  const b=e.target.closest("[data-act]"); if(!b) return;
+  const t=TMENU.t, i=TARGETS.indexOf(t); if(i<0){ tmenuClose(); return; }
+  if(b.dataset.act==="forget"&&!b.classList.contains("arm")){     // a second click: nothing here can be undone
+    b.classList.add("arm"); b.innerHTML="Click again to forget "+escH(t.name)+"<small>"+b.querySelector("small").innerHTML+"</small>";   // same height: the next item stays put
+    clearTimeout(TMENU.armT); TMENU.armT=setTimeout(()=>{ if(TMENU.t===t) tmenuClose(); },5000); return; }
+  tmenuClose(true);
+  if(b.dataset.act==="del") tgtDel(i);
+  else if(b.dataset.act==="forget") tgtForget(i);
+  else tgtRefresh(i); });
+$("tgtMenu").addEventListener("keydown",e=>{
+  const items=[...$("tgtMenu").querySelectorAll("button")], k=items.indexOf(document.activeElement);
+  if(e.key==="Escape"){ e.preventDefault(); tmenuClose(true); }
+  else if(e.key==="ArrowDown"||e.key==="ArrowUp"){ e.preventDefault(); items[(k+(e.key==="ArrowDown"?1:items.length-1))%items.length].focus(); }
+  else if(e.key==="Tab") tmenuClose(); });
+document.addEventListener("pointerdown",e=>{ if(TMENU.i>=0&&!e.target.closest("#tgtMenu,[data-menu]")) tmenuClose(); });
+addEventListener("resize",()=>tmenuPlace());
+document.addEventListener("scroll",()=>tmenuPlace(),true);
 $("tgtFoot").addEventListener("click",e=>{ const id=e.target.id;
   if(id==="tgtClear") tgtClear(); else if(id==="tgtSave") tgtSaveFile(); else if(id==="tgtLoad") $("tgtFile").click(); });
 $("tgtFilter").addEventListener("input",tgtUI);
@@ -2318,15 +2408,15 @@ miniShow();
 newHint();
 render();
 </script>
-<script src="js/lookup.js?v=1.14.1"></script>
-<script src="js/fov.js?v=1.14.1"></script>
-<script src="js/hips.js?v=1.14.1"></script>
-<script src="js/engine.js?v=1.14.1"></script>
-<script src="js/field.js?v=1.14.1"></script>
-<script src="js/worldmap.js?v=1.14.1"></script>
-<script src="js/site.js?v=1.14.1"></script>
-<script src="js/kept.js?v=1.14.1"></script>
-<script src="js/camfit.js?v=1.14.1"></script>
-<script src="js/sky.js?v=1.14.1"></script>
+<script src="js/lookup.js?v=1.15.0"></script>
+<script src="js/fov.js?v=1.15.0"></script>
+<script src="js/hips.js?v=1.15.0"></script>
+<script src="js/engine.js?v=1.15.0"></script>
+<script src="js/field.js?v=1.15.0"></script>
+<script src="js/worldmap.js?v=1.15.0"></script>
+<script src="js/site.js?v=1.15.0"></script>
+<script src="js/kept.js?v=1.15.0"></script>
+<script src="js/camfit.js?v=1.15.0"></script>
+<script src="js/sky.js?v=1.15.0"></script>
 </body>
 </html>

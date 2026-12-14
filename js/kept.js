@@ -102,6 +102,45 @@
     });
   }
 
+  // one target's star lists, with the in-browser s4field not running (when it runs, it deletes them itself:
+  // its own copy would otherwise write them back): the cones whose saved target is one of `texts`, or whose
+  // centre lies within 1' of ra, dec [deg] (s4field reuses those for typed coordinates). Resolves to the
+  // number of files deleted
+  async function forgetStars(ra, dec, texts) {
+    const db = await idbOpen(); if (!db) return 0;
+    const near = (r, d) => {
+      const rad = Math.PI / 180, s1 = Math.sin((d - dec) * rad / 2), s2 = Math.sin((r - ra) * rad / 2);
+      const h = s1 * s1 + Math.cos(d * rad) * Math.cos(dec * rad) * s2 * s2;
+      return 2 * Math.asin(Math.min(1, Math.sqrt(h))) / rad * 3600 <= 60;
+    };
+    return new Promise((res) => {
+      const stems = new Set(), keys = [], tx = db.transaction("FILE_DATA", "readwrite"), store = tx.objectStore("FILE_DATA");
+      const cur = store.openCursor();
+      cur.onsuccess = () => {
+        const c = cur.result;
+        if (c) {
+          const k = String(c.key); keys.push(k);
+          const m = /^(.*\/cone_.+)\.json$/.exec(k);
+          if (m && c.value && c.value.contents) {
+            try {
+              const j = JSON.parse(new TextDecoder().decode(c.value.contents));
+              if (texts.includes(j.target) || (isFinite(ra) && isFinite(dec) && near(+j.ra, +j.dec))) stems.add(m[1]);
+            } catch (e) { /* not a star list's description */ }
+          }
+          c.continue(); return;
+        }
+        let n = 0;                                   // all read: delete the chosen files
+        for (const k of keys) {
+          const stem = k.replace(/\.(csv|json)(\.part)?$/, "");
+          if (stem !== k && stems.has(stem)) { store.delete(k); n++; }
+        }
+        tx.oncomplete = () => { db.close(); res(n); };
+      };
+      tx.onerror = () => { db.close(); res(0); };
+    });
+  }
+  window.KeptStars = { forget: forgetStars };
+
   /* ---- the table ------------------------------------------------------------------------- */
   let stars = { n: 0, bytes: 0 };
   async function show() {

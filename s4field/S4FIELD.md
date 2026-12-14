@@ -118,7 +118,7 @@ Without `--gaia`, the script downloads the cone itself from the ESA Gaia Archive
   The default cache directory is `./cones`; change it with `--cache-dir`.
 - **File names** are built from what you typed, ignoring case and punctuation: `"AU Mic"`, `"au mic"` and `"AU_Mic"` all use `cone_au_mic.csv`. Coordinates are written in degrees, keeping the sign of the declination (`cone_ra330.1032_decm48.7105.csv`).
 - **Safe saving.** Files are written to a temporary name first and renamed when complete, so an interrupted download never leaves a broken file. An empty result is not cached.
-- **When to refresh.** The cache does not expire. Use `--refresh` after a new Gaia data release, or if you change the query.
+- **When to refresh.** The cache does not expire. Use `--refresh` after a new Gaia data release, or if you change the query. In SkyBound, each target's ▾ menu does the same (*Download its star list again*), and *Remove and forget* deletes its cached lists (`forget_cached(text, cache_dir)` in Python).
 
 ### Manual
 
@@ -548,7 +548,7 @@ So SkyBound gets the full pipeline from this script running on your laptop:
 python3 s4field.py --serve            # http://127.0.0.1:8417, Ctrl-C to stop
 ```
 
-It listens on `127.0.0.1` only (not reachable from other computers), answers GET requests with JSON, allows any page to read them, and shares the `./cones/` cache with the command line.
+It listens on `127.0.0.1` only (not reachable from other computers), answers with JSON, allows any page to read them, and shares the `./cones/` cache with the command line.
 
 | Endpoint | Answer |
 |---|---|
@@ -558,6 +558,7 @@ It listens on `127.0.0.1` only (not reachable from other computers), answers GET
 | `/api/field?target=AU+Mic&...` | the recommended pointing and TCSPD offset, η per band, comparison labels per band, footprints (″ E, N of the field centre), guide-star candidates, warnings, the star list of section 6 and the text report |
 | `POST /api/fov` | another instrument's footprint (section 12b): answers its id |
 | `/api/field?target=...&fov=id&...` | that instrument's field (section 12b) |
+| `POST /api/forget` | `{"targets": ["AU Mic", "311.289720 -31.340900"]}`: deletes their cached star lists (full and reduced; coordinates also take a cone cached under another name within 1′) and answers `{"forgot": [file names]}` |
 
 `/api/resolve` answers from the cache when the name has a cached cone (no network). After Sesame times out, the helper skips it for 30 minutes, so name lookups during an outage do not wait 20 s each. Typed coordinates reuse any cached cone centred within 1′ (for example a star first looked up by name).
 
@@ -611,6 +612,7 @@ The network resolvers are tested with mocked responses, so the suite runs offlin
 
 ## 14. Version history
 
+- **0.19.0** (2026-12-14): `POST /api/forget` and `forget_cached()` delete a target's cached star lists, for SkyBound's *Remove and forget*. Through the helper and in the browser, a cached star list again ends with a hint, now pointing to the target's ▾ menu (*Download its star list again*, which sends `refresh=1`); the command line still says `--refresh`.
 - **0.18.2** (2026-12-10): when no pointing keeps the target and its comparison stars inside the field with the edge margin (an extended or very bright target such as M42, or a crowded field), SPARC4's field is centred on the target with no comparison stars and a warning, as a loaded FoV already was, instead of an error that left the page without a field.
 - **0.18.1** (2026-12-09): through the helper (and in the browser) a cached star list no longer says "--refresh to download again": SkyBound has no control that does that. The command line still says it.
 - **0.18.0** (2026-11-26): the helper's `/api/field` and `/api/cone` take `pos=ra,dec` (degrees, J2000) with the target's name: the position SkyBound already found (reference tables, an earlier lookup), so the name is not looked up again. A position saved with a cached cone still wins. `obtain_field(..., known=Resolution)` does the same from Python.

@@ -545,9 +545,15 @@ const Field = (() => {
   // answers per request (the request holds the target, the settings and the epoch), so going
   // back to a target of the list redraws its field without asking the helper again
   const CACHE = new Map(), CACHE_MAX = 24;
+  // st.refresh: a target whose star list is to be downloaded again (its menu): the next request
+  // for it skips this cache and sends refresh=1; done once that request succeeds
   async function cached(path) {
-    if (CACHE.has(path)) return CACHE.get(path);
-    const js = await api(path);
+    const fresh = !!st.refresh && st.refresh === fieldTarget();
+    if (!fresh && CACHE.has(path)) return CACHE.get(path);
+    let js;
+    try { js = await api(fresh ? path + "&refresh=1" : path); }
+    catch (e) { if (fresh) st.refreshErr = e.message; throw e; }
+    if (fresh) { st.refresh = null; CACHE.clear(); st.recKey = null; st.refreshed = fieldTarget(); }
     js._label = (listed() || {}).name || "";
     if (js.catalogue && (js.catalogue.lite || /SMALLER than this FoV/.test(js.catalogue.note)))
       return js;                         // a better cone may arrive soon: ask again next time
@@ -3380,5 +3386,64 @@ ${res.join("\n")}
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
   else setTimeout(init, 0);
 
-  return { onRender, markerMs, compute, ping, find, resolve };
+  /* ---- a target's star list: downloaded again, or forgotten (the target list's menu) ---- */
+  // where star lists come from now: "helper" (s4field on this computer, answering), "browser", or null
+  const starSource = () => (useEngine() ? "browser" : st.helper ? "helper" : null);
+  // the active target's list downloaded again (refresh=1), shown in the comparison field.
+  // Resolves to {ok, why}: ok once the new list came back
+  async function refreshStars() {
+    const t = fieldTarget();
+    if (!t) return { ok: false, why: "no target" };
+    if (typeof unfoldCard === "function") unfoldCard("fieldCard");
+    if (st.mode !== "field") el("fMField").click();       // the star list belongs to the field, not the mosaic
+    st.refresh = t; st.refreshed = null; st.refreshErr = null;
+    while (st.busy) await new Promise((r) => setTimeout(r, 150));   // a computation already running: after it
+    await compute(false);
+    const ok = st.refreshed === t;
+    if (!ok && st.refresh === t) st.refresh = null;       // not now: no surprise download later
+    return { ok, why: ok ? "" : st.refreshErr === "HELPER_DOWN" || !starSource() ? "no source" : "failed" };
+  }
+  // what the cache knows a target by: its name (sent to the helper), and its coordinates
+  // (typed targets, and every request of the in-browser s4field)
+  function targetTexts(t) {
+    const ra = parseAngle(t.raTxt), dec = parseAngle(t.decTxt);
+    const c = isFinite(ra) && isFinite(dec) ? `${(ra * 15).toFixed(6)} ${dec.toFixed(6)}` : null;
+    return { texts: [...new Set([t.named && !t.byCoords ? t.name : null, c].filter(Boolean))], ra: ra * 15, dec };
+  }
+  // forget a target (t: an entry of the target list): its mosaics, and its star lists kept by the helper
+  // and by this browser. Resolves to {mosaics, helper, browser}: numbers of files, or a word for why not
+  async function forgetStars(t) {
+    const { texts, ra, dec } = targetTexts(t), out = { mosaics: 0, helper: null, browser: null };
+    if (!texts.length) return out;
+    const all = mosAll();
+    for (const k of Object.keys(all)) {
+      const [kind, , ...rest] = k.split("|");
+      if (kind === "mos" && texts.includes(rest.join("|"))) { delete all[k]; out.mosaics++; }
+    }
+    if (out.mosaics) {
+      try { localStorage.setItem(MOS_STORE, JSON.stringify(all)); } catch (e) { /* storage unavailable */ }
+      if (mos.key && texts.includes(mos.key.split("|").slice(2).join("|"))) mos.key = null;
+    }
+    CACHE.clear(); st.key = null; st.recKey = null;
+    const body = JSON.stringify({ targets: texts });
+    if (st.helperPref ?? helperOn()) {                     // s4field on this computer: its cones/ folder
+      try {
+        const r = await fetch(HELPER + "/api/forget", { method: "POST", body, cache: "no-store",
+                                                         headers: { "Content-Type": "application/json" } });
+        out.helper = r.ok ? ((await r.json()).forgot || []).length : r.status === 404 ? "old" : "error";
+      } catch (e) { out.helper = "down"; }
+    }
+    if (ENGINE) {                                          // this browser's star lists
+      const run = ENGINE.state();
+      if (run === "ready" || run === "loading") {          // through s4field itself: its files and the browser's copy
+        try { out.browser = ((await viaEngine("POST", "/api/forget", body, 60000)).forgot || []).length; }
+        catch (e) { out.browser = "error"; }
+      } else if (window.KeptStars) {
+        out.browser = await KeptStars.forget(ra, dec, texts);
+      }
+    }
+    return out;
+  }
+
+  return { onRender, markerMs, compute, ping, find, resolve, starSource, refreshStars, forgetStars };
 })();

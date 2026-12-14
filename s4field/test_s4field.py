@@ -838,8 +838,9 @@ class TestSources(unittest.TestCase):
         with self.assertRaises(ValueError):
             F.Api.known_position({"target": "x", "pos": "400,0"})
 
-    def test_refresh_hint_only_on_the_command_line(self):
-        # a cached list says "--refresh to download again" on the command line, not in SkyBound
+    def test_refresh_hint_names_the_control(self):
+        # a cached list says "--refresh to download again" on the command line; in SkyBound
+        # (helper and browser) it points to the target's menu instead
         import tempfile
         with tempfile.TemporaryDirectory() as d:
             with mock.patch.object(F, "resolve_target", return_value=self.RZ), \
@@ -850,6 +851,47 @@ class TestSources(unittest.TestCase):
                 tab, rz = F.Api(d, "auto", background="queue").cone({"target": "AU Mic"})
                 self.assertIn("downloaded", rz.catalogue)
                 self.assertNotIn("--refresh", rz.catalogue)
+                self.assertTrue(rz.catalogue.endswith("(the target's \u25be menu downloads it again)"))
+
+    def _cache(self, d, text, ra, dec, lite=False):
+        import json
+        csv, meta = F._cache_paths(d, text, lite)
+        with open(csv, "w") as f:
+            f.write(self.FULL)
+        with open(meta, "w") as f:
+            json.dump({"target": text, "ra": ra, "dec": dec, "source": "test"}, f)
+        return os.path.basename(csv), os.path.basename(meta)
+
+    def test_forget_cached(self):
+        # a name: its own files, full and reduced; nothing else
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            full = self._cache(d, "AU Mic", 311.2897, -31.3409)
+            lite = self._cache(d, "AU Mic", 311.2897, -31.3409, lite=True)
+            other = self._cache(d, "WASP-19", 148.4170, -45.6591)
+            near = self._cache(d, "311.290000 -31.341500", 311.29, -31.3415)        # 2.2" from AU Mic
+            self.assertEqual(sorted(F.forget_cached("au mic", d)), sorted(full + lite))
+            self.assertEqual(sorted(os.listdir(d)), sorted(other + near))
+            self.assertEqual(F.forget_cached("AU Mic", d), [])                         # nothing left: nothing to do
+            # coordinates: their own cone and any other centred within 1', whatever its name
+            self._cache(d, "AU Mic", 311.2897, -31.3409)
+            far = self._cache(d, "311.290000 -31.400000", 311.29, -31.40)               # 3.5' away
+            gone = F.forget_cached("311.289720 -31.340900", d)
+            self.assertEqual(sorted(gone), sorted(full + near))
+            self.assertEqual(sorted(os.listdir(d)), sorted(other + far))
+            # and a request afterwards finds nothing cached
+            self.assertIsNone(F.cached_resolution("AU Mic", d))
+
+    def test_api_forget(self):
+        import json, tempfile
+        with tempfile.TemporaryDirectory() as d:
+            files = self._cache(d, "AU Mic", 311.2897, -31.3409)
+            api = F.Api(d, "auto", background="queue")
+            body = json.dumps({"targets": ["AU Mic", "311.289720 -31.340900"]}).encode()
+            self.assertEqual(api.post("/api/forget", body), (200, {"forgot": sorted(files)}))
+            self.assertEqual(api.post("/api/forget", body), (200, {"forgot": []}))
+            for bad in (b"", b"[]", b'{"targets": []}', b'{"targets": [""]}', b'{"targets": "AU Mic"}', b"{x"):
+                self.assertEqual(api.post("/api/forget", bad)[0], 400, bad)
 
     def test_an_esa_error_answer_does_not_skip_it(self):
         import tempfile
@@ -1025,6 +1067,30 @@ class TestServe(unittest.TestCase):
         self.assertEqual(h["Access-Control-Allow-Origin"], "*")
         self.assertEqual(js["s4field"], F.__version__)
 
+    def test_forget_over_http(self):
+        # POST /api/forget, as SkyBound's "Remove and forget" sends it (with CORS, like POST /api/fov)
+        import json, urllib.request, urllib.error
+        d = self.tmp.name
+        with open(os.path.join(d, "cone_zz_forget_me.csv"), "w") as f:
+            f.write("source_id\n1\n")
+        with open(os.path.join(d, "cone_zz_forget_me.json"), "w") as f:
+            json.dump({"target": "ZZ Forget Me", "ra": 10.0, "dec": -20.0, "source": "test"}, f)
+
+        def post(body):
+            req = urllib.request.Request(self.base + "/api/forget", data=body, method="POST",
+                                         headers={"Content-Type": "application/json"})
+            try:
+                with mock.patch("sys.stderr", new=io.StringIO()), urllib.request.urlopen(req, timeout=30) as r:
+                    return r.status, dict(r.headers), json.loads(r.read().decode())
+            except urllib.error.HTTPError as e:
+                with e:
+                    return e.code, dict(e.headers), json.loads(e.read().decode())
+        code, h, js = post(json.dumps({"targets": ["ZZ Forget Me"]}).encode())
+        self.assertEqual((code, js), (200, {"forgot": ["cone_zz_forget_me.csv", "cone_zz_forget_me.json"]}))
+        self.assertEqual(h["Access-Control-Allow-Origin"], "*")
+        self.assertFalse(os.path.exists(os.path.join(d, "cone_zz_forget_me.csv")))
+        self.assertEqual(post(b'{"targets": 1}')[0], 400)
+
     def raw(self, path):
         import urllib.request, urllib.error
         try:
@@ -1045,7 +1111,7 @@ class TestServe(unittest.TestCase):
         self.assertIn(b"SkyBound", body)
         code, ctype, _ = self.raw("/js/field.js")
         self.assertEqual((code, ctype.split(";")[0]), (200, "text/javascript"))
-        self.assertEqual(self.raw("/js/field.js?v=1.14.1")[0], 200)          # the page asks with ?v=
+        self.assertEqual(self.raw("/js/field.js?v=1.15.0")[0], 200)          # the page asks with ?v=
         # nothing outside the folder, no hidden files, no unknown types
         for bad in ("/../../etc/passwd", "/%2e%2e/%2e%2e/etc/passwd", "/.git/config", "/s4field/s4field.pyc"):
             self.assertEqual(self.raw(bad)[0], 404, bad)

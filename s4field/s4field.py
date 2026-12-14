@@ -36,7 +36,7 @@ By Cleber Silva · UFC/MALTED
 
 from __future__ import annotations
 
-__version__ = "0.18.2"
+__version__ = "0.19.0"
 
 import argparse
 import copy
@@ -2555,6 +2555,33 @@ def cached_resolution(text, cache_dir="cones"):
     return None
 
 
+def forget_cached(text, cache_dir="cones"):
+    """Delete the cached star lists for `text`, full and reduced: the files a
+    request for it would read. Coordinates also take the cones cached under
+    another name whose centre lies within REUSE_RADIUS. Returns the names of the
+    files deleted (none if nothing was cached)."""
+    import glob, json, os
+    xy = parse_coordinates(text)
+    stems = {_cache_paths(cache_dir, text, lite)[0][:-4] for lite in (False, True)}
+    if xy:
+        for mp in glob.glob(os.path.join(cache_dir, "cone_*.json")):
+            try:
+                with open(mp) as f:
+                    m = json.load(f)
+                d = float(np.hypot(*tangent_offsets(np.array([m["ra"]]), np.array([m["dec"]]), *xy))[0])
+            except (OSError, ValueError, KeyError, TypeError):
+                continue
+            if d <= REUSE_RADIUS:
+                stems.add(mp[:-5])
+    gone = []
+    for stem in sorted(stems):
+        for ext in (".csv", ".json", ".csv.part", ".json.part"):
+            if os.path.exists(stem + ext):
+                os.remove(stem + ext)
+                gone.append(os.path.basename(stem + ext))
+    return gone
+
+
 def _download(text, rz, cache_dir, lite, radius=CONE_RADIUS):
     import json, os
     from datetime import datetime, timezone
@@ -2587,9 +2614,10 @@ def _download(text, rz, cache_dir, lite, radius=CONE_RADIUS):
     return tab, rz
 
 
-# Said after a cached star list on the command line. The helper and the in-browser engine leave it
-# out: SkyBound has no control that downloads a list again, so the hint would lead nowhere there.
+# Said after a cached star list on the command line. For SkyBound (the helper and the in-browser
+# engine) it names the page's control instead: the target's menu.
 REFRESH_HINT = " (--refresh to download again)"
+PAGE_REFRESH_HINT = " (the target's \u25be menu downloads it again)"
 
 
 def obtain_field(text, cache_dir="cones", offline=False, refresh=False, source="auto",
@@ -2696,7 +2724,7 @@ def _smaller_cached(text, cache_dir, source, need):
 # or MAST (no CORS headers; tested 2026-11-05 from file:// and localhost).
 # `s4field.py --serve` runs this script as a small HTTP API on 127.0.0.1 so
 # SkyBound can use the full pipeline -- same catalogue, cache and rules as the
-# command line. Read-only GET endpoints, JSON answers, CORS open to any page:
+# command line. GET endpoints, two POSTs, JSON answers, CORS open to any page:
 #
 #   /api/status                     version, cache directory, cached cones
 #   /api/resolve?target=AU+Mic      name/coordinates -> RA, Dec
@@ -2707,6 +2735,8 @@ def _smaller_cached(text, cache_dir, source, need):
 #                                   {"science": [regions], "name": ..., "outer": ["]}) -> {"fov": id}
 #   /api/field?target=...&fov=id    that instrument's field: basic mode, in
 #                                   band=V|G|g|r|i|z, margin, iso, twin=dE,dN
+#   POST /api/forget                {"targets": [name or "ra dec", ...]}: deletes
+#                                   their cached star lists -> {"forgot": [files]}
 #
 # /api/field takes the command-line options as parameters: texp=g,r,i,z
 # (omit -> estimated), mode, size, acq, airmass, moon, sky, fwhm, fwhm_best,
@@ -3189,7 +3219,7 @@ class Api:
 
     def cone(self, q, geom=None):
         tab, rz = self._cone(q, geom)
-        rz.catalogue = (rz.catalogue or "").replace(REFRESH_HINT, "")   # no such control in SkyBound
+        rz.catalogue = (rz.catalogue or "").replace(REFRESH_HINT, PAGE_REFRESH_HINT)   # the page's control
         return tab, rz
 
     def _cone(self, q, geom=None):
@@ -3222,9 +3252,30 @@ class Api:
         return {"s4field": __version__, "cache_dir": os.path.abspath(self.cache_dir), "source": self.source,
                 "cached": cached, "updated": updated, "esa_down_until": _ESA_DOWN_UNTIL if esa_down() else 0.0}
 
-    def post(self, path, raw):
-        """POST path with the raw body (bytes): /api/fov only."""
+    def forget(self, raw):
+        """POST /api/forget {"targets": [text, ...]}: delete their cached star lists."""
         import json
+        try:
+            body = json.loads(raw.decode("utf-8") if isinstance(raw, (bytes, bytearray)) else raw or "{}")
+            texts = body.get("targets") if isinstance(body, dict) else None
+            if not isinstance(texts, list) or not texts or len(texts) > 50 \
+                    or not all(isinstance(t, str) and t.strip() for t in texts):
+                raise ValueError('send {"targets": [name or "ra dec", ...]} (1 to 50)')
+            gone = []
+            with self.lock:
+                for t in texts:
+                    gone += [f for f in forget_cached(t.strip(), self.cache_dir) if f not in gone]
+            return 200, {"forgot": gone}
+        except ValueError as e:
+            return 400, {"error": str(e)}
+        except Exception as e:
+            return 500, {"error": f"{type(e).__name__}: {e}"}
+
+    def post(self, path, raw):
+        """POST path with the raw body (bytes): /api/fov, /api/forget."""
+        import json
+        if path == "/api/forget":
+            return self.forget(raw)
         if path != "/api/fov":
             return 404, {"error": f"unknown endpoint {path}"}
         try:
@@ -3354,7 +3405,7 @@ def make_handler(cache_dir="cones", source="auto"):
 
         def do_POST(self):
             u = urllib.parse.urlsplit(self.path)
-            if u.path != "/api/fov":
+            if u.path not in ("/api/fov", "/api/forget"):
                 return self._send(404, {"error": f"unknown endpoint {u.path}"})
             try:
                 n = int(self.headers.get("Content-Length") or 0)
