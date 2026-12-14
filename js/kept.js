@@ -1,7 +1,7 @@
 /* SkyBound: what this browser keeps, and a way to erase it, save it to a file and bring it back.
 
    Everything SkyBound remembers lives in this browser only: localStorage keys "skybound.*" and, for the
-   in-browser s4field, the star lists in IndexedDB (Emscripten's IDBFS, database "/cones"). Nothing is sent
+   in-browser skybound.py, the star lists in IndexedDB (Emscripten's IDBFS, database "/cones"). Nothing is sent
    anywhere. The section lists them in groups, with how much each holds; the selected groups can be erased
    (the page then reloads, as on a new visit for them), saved to a JSON file, or replaced from such a file.
    Star lists are not saved to the file: they are downloaded again when needed. */
@@ -15,7 +15,7 @@
     { id: "site", name: "Observatory and pointing limits", keys: ["skybound.site.v1", "skybound.limits.v1", "skybound.altlim.v1"] },
     { id: "targets", name: "Target list", keys: ["skybound.targets.v1"] },
     { id: "names", name: "Names already looked up", keys: ["skybound.names.v1"] },
-    { id: "stars", name: "Star lists of the in-browser s4field", keys: ["skybound.engine.v1", "skybound.engine.esaDownUntil"], idb: true },
+    { id: "stars", name: "Star lists of the in-browser skybound.py", keys: ["skybound.engine.v1", "skybound.engine.esaDownUntil"], idb: true },
     { id: "field", name: "Comparison-field settings", keys: ["skybound.v1", "skybound.helper.v1", "skybound.sky.v1"] },
     { id: "fovs", name: "Instruments you added", keys: ["skybound.fovs.v1", "skybound.fov.sel.v1"] },
     { id: "mosaics", name: "Mosaics", keys: ["skybound.mosaics.v1"] },
@@ -93,7 +93,7 @@
     });
   }
   function starsErase() {
-    if (typeof S4Engine !== "undefined" && S4Engine.stop) { try { S4Engine.stop(); } catch (e) { /* not running */ } }
+    if (typeof PyEngine !== "undefined" && PyEngine.stop) { try { PyEngine.stop(); } catch (e) { /* not running */ } }
     return new Promise((res) => {
       if (!window.indexedDB) { res(); return; }
       const rq = indexedDB.deleteDatabase(STARS_DB);
@@ -102,9 +102,9 @@
     });
   }
 
-  // one target's star lists, with the in-browser s4field not running (when it runs, it deletes them itself:
+  // one target's star lists, with the in-browser skybound.py not running (when it runs, it deletes them itself:
   // its own copy would otherwise write them back): the cones whose saved target is one of `texts`, or whose
-  // centre lies within 1' of ra, dec [deg] (s4field reuses those for typed coordinates). Resolves to the
+  // centre lies within 1' of ra, dec [deg] (skybound.py reuses those for typed coordinates). Resolves to the
   // number of files deleted
   async function forgetStars(ra, dec, texts) {
     const db = await idbOpen(); if (!db) return 0;
@@ -150,7 +150,7 @@
     tb.innerHTML = groups().map((g) => {
       const bytes = g.keys.reduce((s, k) => s + size(ls(k)), 0) + (g.idb ? stars.bytes : 0);
       let what = describe(g);
-      if (g.idb) what = [stars.n ? `${stars.n} file${stars.n > 1 ? "s" : ""} of star lists` : "", ls("skybound.engine.v1") === "on" ? "in-browser s4field on" : ""].filter(Boolean).join(" · ");
+      if (g.idb) what = [stars.n ? `${stars.n} file${stars.n > 1 ? "s" : ""} of star lists` : "", ls("skybound.engine.v1") === "on" ? "in-browser skybound.py on" : ""].filter(Boolean).join(" · ");
       const empty = !bytes;
       return `<tr class="${empty ? "empty" : ""}"><td><input type="checkbox" data-g="${g.id}" aria-label="${esc(g.name)}"${was.has(g.id) && !empty ? " checked" : ""}${empty ? " disabled" : ""}></td>`
         + `<td><b>${esc(g.name)}</b>${g.id === "stars" ? ' <span class="hint">(not saved to the file: downloaded again when needed)</span>' : ""}</td>`

@@ -1,8 +1,8 @@
-"""Tests for s4field.py target resolution.
+"""Tests for skybound.py target resolution.
 
 The network resolvers are tested with mocked responses, so the suite runs
-offline. Run:  python3 -m unittest test_s4field.py -v
-Set S4FIELD_TEST_CSV to a Gaia CSV around TOI-2631 to also run the
+offline. Run:  python3 -m unittest test_skybound.py -v
+Set SKYBOUND_TEST_CSV to a Gaia CSV around TOI-2631 to also run the
 end-to-end check (Gaia ID and coordinates must give the same pointing).
 """
 import io
@@ -13,9 +13,9 @@ from unittest import mock
 
 import numpy as np
 
-import s4field as F
+import skybound as F
 
-CSV = os.environ.get("S4FIELD_TEST_CSV")
+CSV = os.environ.get("SKYBOUND_TEST_CSV")
 
 
 class FakeSesame:
@@ -56,7 +56,7 @@ class TestCoordinates(unittest.TestCase):
 
 
 try:
-    import astropy                              # only as a reference: s4field does not need it
+    import astropy                              # only as a reference: skybound.py does not need it
     HAVE_ASTROPY = True
 except ImportError:
     HAVE_ASTROPY = False
@@ -64,7 +64,7 @@ except ImportError:
 
 @unittest.skipUnless(HAVE_ASTROPY, "astropy is the reference these are checked against")
 class TestAgainstAstropy(unittest.TestCase):
-    """s4field 0.15 replaced astropy with its own code: the same answers, to the bit."""
+    """skybound.py 0.15 replaced astropy with its own code: the same answers, to the bit."""
 
     def test_hms_formatting(self):
         import random
@@ -287,7 +287,7 @@ class TestProperMotion(unittest.TestCase):
         self.assertIn("no proper motions", str(cm.exception))
 
 
-@unittest.skipUnless(CSV, "set S4FIELD_TEST_CSV to a Gaia CSV around TOI-2631")
+@unittest.skipUnless(CSV, "set SKYBOUND_TEST_CSV to a Gaia CSV around TOI-2631")
 class TestEndToEnd(unittest.TestCase):
     def test_gaia_id_equals_coordinates(self):
         tab = F.read_gaia(CSV)
@@ -432,7 +432,7 @@ class TestCache(unittest.TestCase):
             self.assertEqual(os.listdir(d) if os.path.isdir(d) else [], [])
 
 
-@unittest.skipUnless(CSV, "set S4FIELD_TEST_CSV to a Gaia CSV around TOI-2631")
+@unittest.skipUnless(CSV, "set SKYBOUND_TEST_CSV to a Gaia CSV around TOI-2631")
 class TestEndToEndDownload(unittest.TestCase):
     def test_name_only_gives_same_pointing(self):
         """`--target TOI-2631` with nothing else == the manual CSV run."""
@@ -484,7 +484,7 @@ class TestExposureEstimate(unittest.TestCase):
 
     def test_report_warns(self):
         if not CSV:
-            self.skipTest("needs S4FIELD_TEST_CSV")
+            self.skipTest("needs SKYBOUND_TEST_CSV")
         tab = F.read_gaia(CSV)
         res = F.run(tab, *F.parse_coordinates("22:00:24.76 -48:42:37.69"), F.Settings())
         rep = F.report(res)
@@ -544,7 +544,7 @@ class TestRules05(unittest.TestCase):
 class TestFieldTable(unittest.TestCase):
     def _res(self, mode="phot"):
         if not CSV:
-            self.skipTest("needs S4FIELD_TEST_CSV")
+            self.skipTest("needs SKYBOUND_TEST_CSV")
         tab = F.read_gaia(CSV)
         s = F.Settings(t_exp={"g": 15, "r": 3, "i": 5, "z": 10}, airmass=1.177, mode=mode)
         return F.run(tab, *F.parse_coordinates("22:00:24.76 -48:42:37.69"), s, epoch=2026.58)
@@ -584,7 +584,7 @@ class TestFieldTable(unittest.TestCase):
             n = F.write_field_csv(res, path)
             with open(path) as f:
                 head = f.readline()
-            self.assertTrue(head.startswith("# s4field"))
+            self.assertTrue(head.startswith("# skybound.py"))
             with open(path) as f, open(path + ".plain", "w") as g:
                 g.write("".join(l for l in f if not l.startswith("#")))
             back = F.Stars.read_csv(path + ".plain")
@@ -611,10 +611,10 @@ class TestJohnsonV(unittest.TestCase):
         self.assertIn("s.v_jkc_mag", F.ADQL)
 
 
-AUMIC = os.environ.get("S4FIELD_TEST_AUMIC")
+AUMIC = os.environ.get("SKYBOUND_TEST_AUMIC")
 
 
-@unittest.skipUnless(AUMIC, "set S4FIELD_TEST_AUMIC to the AU Mic Gaia cone")
+@unittest.skipUnless(AUMIC, "set SKYBOUND_TEST_AUMIC to the AU Mic Gaia cone")
 class TestAUMic(unittest.TestCase):
     """The hand-made AU Mic field of 2026-06-04 (polarimetric, L4)."""
     C = {"C1": 6794044358492150912, "C2": 6794044805168744320, "C3": 6794048928337372800,
@@ -691,7 +691,7 @@ class TestColourRelations(unittest.TestCase):
 
     def test_full_csv_is_not_lite(self):
         if not CSV:
-            self.skipTest("needs S4FIELD_TEST_CSV")
+            self.skipTest("needs SKYBOUND_TEST_CSV")
         self.assertFalse(F.read_gaia(CSV).meta["lite"])
 
 
@@ -942,7 +942,7 @@ class TestApiWithoutHttp(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             api = F.Api(d, "auto", background="queue")
             code, js = api.get("/api/status", {})
-            self.assertEqual((code, js["s4field"], js["cached"]), (200, F.__version__, []))
+            self.assertEqual((code, js["skybound"], js["cached"]), (200, F.__version__, []))
             self.assertEqual(api.get("/api/nothing", {"target": "x"})[0], 404)
             self.assertEqual(api.get("/api/field", {})[0], 400)
             code, fov = api.post("/api/fov", json.dumps({"name": "t", "science": [_square(352)]}).encode())
@@ -958,7 +958,7 @@ class TestApiWithoutHttp(unittest.TestCase):
 
 
 class TestPythonVersions(unittest.TestCase):
-    """s4field must run on Python 3.9+, so no syntax newer than that. The one
+    """skybound.py must run on Python 3.9+, so no syntax newer than that. The one
     that slipped through (v0.13.1, broken on 3.9-3.11): an f-string reusing its
     own quote inside a replacement field, legal only from 3.12 (PEP 701)."""
 
@@ -966,7 +966,7 @@ class TestPythonVersions(unittest.TestCase):
         import tokenize
         if not hasattr(tokenize, "FSTRING_START"):
             self.skipTest("this Python (< 3.12) would not even compile such a file")
-        for name in ("s4field.py", "test_s4field.py"):
+        for name in ("skybound.py", "test_skybound.py"):
             with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), name), "rb") as f:
                 toks = list(tokenize.tokenize(f.readline))
             stack = []                                    # quote of each open f-string
@@ -1065,7 +1065,7 @@ class TestServe(unittest.TestCase):
         code, h, js = self.get("/api/status")
         self.assertEqual(code, 200)
         self.assertEqual(h["Access-Control-Allow-Origin"], "*")
-        self.assertEqual(js["s4field"], F.__version__)
+        self.assertEqual(js["skybound"], F.__version__)
 
     def test_forget_over_http(self):
         # POST /api/forget, as SkyBound's "Remove and forget" sends it (with CORS, like POST /api/fov)
@@ -1104,18 +1104,18 @@ class TestServe(unittest.TestCase):
         # http://127.0.0.1:8417/ is SkyBound itself, so any browser (Safari too)
         # reaches the helper from the same address, with no permission prompt
         if F.site_root() is None:
-            self.skipTest("s4field.py is not inside a SkyBound folder")
+            self.skipTest("skybound.py is not inside a SkyBound folder")
         code, ctype, body = self.raw("/")
         self.assertEqual(code, 200)
         self.assertIn("text/html", ctype)
         self.assertIn(b"SkyBound", body)
         code, ctype, _ = self.raw("/js/field.js")
         self.assertEqual((code, ctype.split(";")[0]), (200, "text/javascript"))
-        self.assertEqual(self.raw("/js/field.js?v=1.15.0")[0], 200)          # the page asks with ?v=
+        self.assertEqual(self.raw("/js/field.js?v=2.0.0")[0], 200)          # the page asks with ?v=
         # nothing outside the folder, no hidden files, no unknown types
-        for bad in ("/../../etc/passwd", "/%2e%2e/%2e%2e/etc/passwd", "/.git/config", "/s4field/s4field.pyc"):
+        for bad in ("/../../etc/passwd", "/%2e%2e/%2e%2e/etc/passwd", "/.git/config", "/python/skybound.pyc"):
             self.assertEqual(self.raw(bad)[0], 404, bad)
-        self.assertEqual(self.raw("/s4field/s4field.py")[0], 404)       # .py is not a page file
+        self.assertEqual(self.raw("/python/skybound.py")[0], 404)       # .py is not a page file
 
     def test_preflight(self):
         code, h, _ = self.get("/api/field", method="OPTIONS")
@@ -1379,7 +1379,7 @@ class TestLimitTemplates(unittest.TestCase):
         import re
         root = F.site_root()
         if root is None:
-            self.skipTest("s4field.py is not inside a SkyBound folder")
+            self.skipTest("skybound.py is not inside a SkyBound folder")
         with open(os.path.join(root, "index.html"), encoding="utf-8") as f:
             page = f.read()
         for name, ncol in (("TEMPLATE_SECTORS", 5), ("TEMPLATE_SIMPLE", 2)):
@@ -1400,7 +1400,7 @@ class TestPageLayout(unittest.TestCase):
         import re
         root = F.site_root()
         if root is None:
-            self.skipTest("s4field.py is not inside a SkyBound folder")
+            self.skipTest("skybound.py is not inside a SkyBound folder")
         with open(os.path.join(root, "index.html"), encoding="utf-8") as f:
             page = f.read()
         with open(os.path.join(root, "js", "field.js"), encoding="utf-8") as f:
@@ -1426,7 +1426,7 @@ class TestSiteTimeZones(unittest.TestCase):
         from zoneinfo import ZoneInfo
         root = F.site_root()
         if root is None:
-            self.skipTest("s4field.py is not inside a SkyBound folder")
+            self.skipTest("skybound.py is not inside a SkyBound folder")
         with open(os.path.join(root, "index.html"), encoding="utf-8") as f:
             page = f.read()
         block = page[page.index("const SITES_BUILTIN=["):]
@@ -1446,7 +1446,7 @@ class TestSiteList(unittest.TestCase):
         from zoneinfo import ZoneInfo
         root = F.site_root()
         if root is None:
-            self.skipTest("s4field.py is not inside a SkyBound folder")
+            self.skipTest("skybound.py is not inside a SkyBound folder")
         with open(os.path.join(root, "js", "sites.js"), encoding="utf-8") as f:
             text = f.read()
         rows = json.loads(text[text.index("window.SB_SITES = ") + len("window.SB_SITES = "):text.rindex("]") + 1])
@@ -1470,7 +1470,7 @@ class TestPageVersion(unittest.TestCase):
         import re
         root = F.site_root()
         if root is None:
-            self.skipTest("s4field.py is not inside a SkyBound folder")
+            self.skipTest("skybound.py is not inside a SkyBound folder")
         with open(os.path.join(root, "index.html"), encoding="utf-8") as f:
             page = f.read()
         ver = re.search(r'<div class="ver">v([0-9][^<]*)</div>', page).group(1)
@@ -1800,7 +1800,7 @@ class TestReducedConeUpgrade(unittest.TestCase):
 
 
 # ----------------------------------------------------------------------------
-# Any instrument's footprint (SkyBound's loaded FoVs), s4field 0.13
+# Any instrument's footprint (SkyBound's loaded FoVs), skybound.py 0.13
 # ----------------------------------------------------------------------------
 
 def _square(h, cx=0.0, cy=0.0):

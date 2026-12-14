@@ -1,17 +1,17 @@
 "use strict";
 /* SkyBound · the in-browser comparison-star engine (a Web Worker).
 
-   Runs s4field.py itself, unchanged, in Python compiled to WebAssembly
+   Runs skybound.py itself, unchanged, in Python compiled to WebAssembly
    (Pyodide), so a page with no helper on the computer gets the same answers.
    The page sends requests shaped like the helper's HTTP API (GET path + query,
    POST path + body) and gets back (status, JSON) as the helper would answer.
 
    - Python and numpy come from Pyodide's CDN (indexURL), cached by the browser.
-   - s4field.py comes from this site (s4field/s4field.py next to index.html).
-   - Network: s4field's urllib calls go through synchronous XMLHttpRequest (allowed
+   - skybound.py comes from this site (python/skybound.py next to index.html).
+   - Network: skybound.py's urllib calls go through synchronous XMLHttpRequest (allowed
      in a worker), so its ESA / GAVO / Sesame code runs as it is; the archives must
      allow web pages to read them (CORS).
-   - The Gaia star lists (s4field's cones/) live in the browser (IndexedDB), so a
+   - The Gaia star lists (skybound.py's cones/) live in the browser (IndexedDB), so a
      target used once works offline later.
    By Cleber Silva · UFC/MALTED */
 
@@ -22,13 +22,13 @@ let chain = Promise.resolve();          // one request at a time, in order
 const GLUE = String.raw`
 import sys, json, io, urllib.error, urllib.parse
 sys.path.insert(0, "/home/pyodide")
-import s4field as F
+import skybound as F
 import js
 from js import XMLHttpRequest
 
 
 class _Answer:
-    """What urllib's urlopen gives back, as far as s4field uses it."""
+    """What urllib's urlopen gives back, as far as skybound.py uses it."""
     def __init__(self, url, data, status):
         self._url, self._data, self.status = url, data, status
 
@@ -117,11 +117,11 @@ async function boot(m) {
   py = await loadPyodide({ indexURL: m.indexURL, stdout: () => {}, stderr: (t) => post({ type: "log", text: t }) });
   post({ type: "progress", step: 2, text: "downloading numpy" });
   await py.loadPackage("numpy", { messageCallback: () => {}, errorCallback: (t) => post({ type: "log", text: t }) });
-  post({ type: "progress", step: 3, text: "loading s4field" });
-  const r = await fetch(m.site + "s4field/s4field.py", { cache: "no-cache" });
-  if (!r.ok) throw new Error(`s4field/s4field.py: HTTP ${r.status}`);
+  post({ type: "progress", step: 3, text: "loading skybound.py" });
+  const r = await fetch(m.site + "python/skybound.py", { cache: "no-cache" });
+  if (!r.ok) throw new Error(`python/skybound.py: HTTP ${r.status}`);
   py.FS.mkdirTree("/home/pyodide");
-  py.FS.writeFile("/home/pyodide/s4field.py", await r.text());
+  py.FS.writeFile("/home/pyodide/skybound.py", await r.text());
   py.FS.mkdirTree("/cones");
   try {                                   // the star lists kept in this browser
     py.FS.mount(py.FS.filesystems.IDBFS, {}, "/cones");
@@ -137,7 +137,7 @@ async function request(m) {
   post({ type: "response", id: m.id, status: out[0], body: out[1] });
   await syncfs(false).catch(() => {});
   post({ type: "status", status: JSON.parse(py.globals.get("status")()) });
-  // the downloads s4field leaves for later (full cone after a reduced one, a larger
+  // the downloads skybound.py leaves for later (full cone after a reduced one, a larger
   // cone for a loaded FoV): now, after the answer, then tell the page
   try {
     const n = py.globals.get("background")();

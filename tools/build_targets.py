@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build SkyBound's offline name index (js/targets.js) from reference tables.
 
-SkyBound looks a target name up with the s4field helper, else online from the
+SkyBound looks a target name up with the skybound.py helper, else online from the
 browser, else in this index. The index comes from the same catalogue CSVs that
 toi_transits.py keeps in its reference_tables/ folder:
 

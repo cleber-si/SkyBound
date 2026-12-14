@@ -2,7 +2,7 @@
 /* SkyBound · target name lookup in the page.
 
    Tried in this order, fastest first. field.js looks in the target list first, and
-   puts the local s4field helper, when it is in use, between steps 2 and 3:
+   puts the local skybound.py helper, when it is in use, between steps 2 and 3:
      1. remembered: a name looked up online before, in this browser (no network);
      2. offline, the reference tables: js/targets.js, built from the
         toi_transits.py reference_tables/ folder by tools/build_targets.py and
@@ -15,7 +15,7 @@
           it comes last.
    The tables' positions are their catalogues' (Gaia's epoch for the NASA tables):
    a few arcseconds from SIMBAD's epoch-2000 position for fast-moving stars, which
-   changes nothing SkyBound computes (s4field matches the Gaia star itself).
+   changes nothing SkyBound computes (skybound.py matches the Gaia star itself).
 
    Lookup.resolve(name) → { ra, dec (J2000, degrees), source, offline, note }
    or throws an Error whose message is ready to show.

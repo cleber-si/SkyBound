@@ -1,6 +1,8 @@
-# s4field — SPARC4 comparison-star field finder
+# skybound.py — SkyBound's comparison-star field finder
 
-`s4field.py` chooses where to point the OPD 1.6 m telescope so that SPARC4 gets the best comparison stars for differential photometry in g, r, i and z at the same time. It replaces the manual procedure of moving an Aladin window around by eye.
+SkyBound's Python part: the field finder behind its comparison field, its local helper (`--serve`) and a command-line tool. SPARC4 is built in; any other instrument's field of view can be loaded (section 12b). It was called `s4field.py` before SkyBound 2.0.0.
+
+For SPARC4, `skybound.py` chooses where to point the OPD 1.6 m telescope so that SPARC4 gets the best comparison stars for differential photometry in g, r, i and z at the same time. It replaces the manual procedure of moving an Aladin window around by eye.
 
 For one target it reports:
 
@@ -54,13 +56,13 @@ The script is a single file with no other dependencies. Since 0.15 it does not u
 The target is all you need to give:
 
 ```bash
-python3 s4field.py --target "AU Mic" --out aumic
+python3 skybound.py --target "AU Mic" --out aumic
 ```
 
 Without `--texp`, the exposure times are estimated from the target's brightness, and the report says so in a warning block (section 8, *Estimated exposure times*). When you know the exposure times you will use, give them, because they decide which comparison stars are too bright:
 
 ```bash
-python3 s4field.py --target "AU Mic" --texp 5 1 1 1 --out aumic
+python3 skybound.py --target "AU Mic" --texp 5 1 1 1 --out aumic
 ```
 
 On the first run for a target, the script:
@@ -112,7 +114,7 @@ Without `--gaia`, the script downloads the cone itself from the ESA Gaia Archive
 - **Where files go.** The result is saved as `<cache-dir>/cone_<target>.csv`. Beside it, `cone_<target>.json` records:
   - the resolved position and which resolver gave it;
   - the number of stars and the download date;
-  - the s4field version;
+  - the skybound.py version;
   - the exact query.
   
   The default cache directory is `./cones`; change it with `--cache-dir`.
@@ -508,7 +510,7 @@ The two bright stars picked by eye are still rejected at these exposures (208% a
 ## 12. Using it from Python
 
 ```python
-import s4field as F
+import skybound as F
 
 tab, rz = F.obtain_field("TOI-2631")              # resolve + download, or read ./cones/
 # or, with your own file:
@@ -545,7 +547,7 @@ A web page cannot read most astronomy services: the browser lets a page read ano
 So SkyBound gets the full pipeline from this script running on your laptop:
 
 ```bash
-python3 s4field.py --serve            # http://127.0.0.1:8417, Ctrl-C to stop
+python3 skybound.py --serve            # http://127.0.0.1:8417, Ctrl-C to stop
 ```
 
 It listens on `127.0.0.1` only (not reachable from other computers), answers with JSON, allows any page to read them, and shares the `./cones/` cache with the command line.
@@ -584,8 +586,8 @@ SkyBound can load any instrument's field of view (an Aladin "Load instrument FoV
 ## 13. Tests
 
 ```bash
-python3 -m unittest test_s4field.py -v
-S4FIELD_TEST_CSV=cone_toi2631.csv python3 -m unittest test_s4field.py -v   # + end-to-end
+python3 -m unittest test_skybound.py -v
+SKYBOUND_TEST_CSV=cone_toi2631.csv python3 -m unittest test_skybound.py -v   # + end-to-end
 ```
 
 The tests cover:
@@ -601,7 +603,7 @@ The tests cover:
 - the version 0.5 rules: second-image direction, colour weights, readout-smear geometry and strength;
 - the star list: target pixel, used flags, C# labels and CSV round trip, including the polarimetric second image;
 - Johnson V: the G, BP−RP relation, its valid range, and preference for Gaia's synthetic V;
-- the AU Mic field of 2026-06-04 (set `S4FIELD_TEST_AUMIC` to its Gaia cone): the tool must land within 15″ of the observed pointing and use C1, C2, C3 and C5, but not C4;
+- the AU Mic field of 2026-06-04 (set `SKYBOUND_TEST_AUMIC` to its Gaia cone): the tool must land within 15″ of the observed pointing and use C1, C2, C3 and C5, but not C4;
 - end-to-end equivalence of Gaia-ID and coordinate input;
 - the reduced catalogue: the colour relations on the two targets, continuity at the ends of their range, reading a GAVO CSV (with BP−RP or with BP and RP), and the same pointing and comparison stars as the full cone for AU Mic and TOI-2631 (needs both cones);
 - GAVO queries (request, error document, truncation, unreachable), Gaia ID lookup through GAVO when ESA is down, and `--source` (fallback, cached reduced cone, upgrade when ESA returns, `esa` never falling back);
@@ -612,6 +614,7 @@ The network resolvers are tested with mocked responses, so the suite runs offlin
 
 ## 14. Version history
 
+- **0.20.0** (2026-12-14): renamed `skybound.py` (was `s4field.py`), in `python/` (was `s4field/`), for SkyBound 2.0.0: it serves any instrument, not only SPARC4. Same options, cache (`cones/`) and API; `/api/status`, `/api/field` and saved star lists now give the version as `"skybound"` (was `"s4field"`), and the log lines start `[skybound]`. In Python: `import skybound`. The test data variables are `SKYBOUND_TEST_CSV` and `SKYBOUND_TEST_AUMIC`.
 - **0.19.0** (2026-12-14): `POST /api/forget` and `forget_cached()` delete a target's cached star lists, for SkyBound's *Remove and forget*. Through the helper and in the browser, a cached star list again ends with a hint, now pointing to the target's ▾ menu (*Download its star list again*, which sends `refresh=1`); the command line still says `--refresh`.
 - **0.18.2** (2026-12-10): when no pointing keeps the target and its comparison stars inside the field with the edge margin (an extended or very bright target such as M42, or a crowded field), SPARC4's field is centred on the target with no comparison stars and a warning, as a loaded FoV already was, instead of an error that left the page without a field.
 - **0.18.1** (2026-12-09): through the helper (and in the browser) a cached star list no longer says "--refresh to download again": SkyBound has no control that does that. The command line still says it.

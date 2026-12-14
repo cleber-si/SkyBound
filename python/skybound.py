@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """
-s4field.py -- SPARC4 comparison-star field finder (OPD 1.6 m).
+skybound.py -- SkyBound's comparison-star field finder (s4field.py before SkyBound 2.0.0).
+SPARC4 on the OPD 1.6 m is built in; any instrument's field of view can be loaded.
 
 Given a Gaia DR3 cone around a target, find the telescope pointing that gives
 the best differential photometry in g, r, i, z, and report:
@@ -36,7 +37,7 @@ By Cleber Silva · UFC/MALTED
 
 from __future__ import annotations
 
-__version__ = "0.19.0"
+__version__ = "0.20.0"
 
 import argparse
 import copy
@@ -47,7 +48,7 @@ import time as _time
 import sys
 
 if sys.version_info < (3, 9):                 # before anything newer is parsed or imported
-    sys.exit(f"s4field needs Python 3.9 or newer; this is Python {sys.version.split()[0]} "
+    sys.exit(f"skybound.py needs Python 3.9 or newer; this is Python {sys.version.split()[0]} "
              f"({sys.executable}). Start it with a newer python3.")
 from dataclasses import dataclass, field
 
@@ -295,7 +296,7 @@ def johnson_v(t):
 
 
 # ============================================================================
-# Star table: the few things s4field needs of astropy's Table, in numpy
+# Star table: the few things skybound.py needs of astropy's Table, in numpy
 # ============================================================================
 
 class _Row:
@@ -1623,7 +1624,7 @@ def _texp_warning(res: Result):
 def _report_blank(res: Result) -> str:
     """report() for a field at a position with no Gaia star (run_blank)."""
     s, t, b0, tab = res.settings, res.target, res.best, res.stars
-    L = ["=" * 74, f"  SPARC4 field finder  (s4field {__version__})", "=" * 74]
+    L = ["=" * 74, f"  SPARC4 field finder  (skybound.py {__version__})", "=" * 74]
     rz = t.get("resolution")
     if rz is not None:
         L.append(f"Input   '{rz.text}' -> {_hms(rz.ra, rz.dec)}  via {rz.source}"
@@ -1687,7 +1688,7 @@ def report(res: Result) -> str:
     sat = ACQ[s.acq][2]
     L = []
     L.append("=" * 74)
-    L.append(f"  SPARC4 field finder  (s4field {__version__})")
+    L.append(f"  SPARC4 field finder  (skybound.py {__version__})")
     L.append("=" * 74)
     rz = t.get("resolution")
     if rz is not None:
@@ -1956,7 +1957,7 @@ def field_table(res: Result):
                 why[-1] = "its second image is too close to the field edge"
         reasons.append("; ".join(why))
     out["reasons"] = reasons
-    out.meta.update({"s4field": __version__, "field_ra": b0["ra"], "field_dec": b0["dec"],
+    out.meta.update({"skybound": __version__, "field_ra": b0["ra"], "field_dec": b0["dec"],
                      "offset_ra_cosdec_arcsec": ce, "offset_dec_arcsec": cn,
                      "epoch": t["epoch"], "mode": s.mode, "size": s.size,
                      "t_exp": dict(s.t_exp), "t_exp_estimated": s.texp_estimated,
@@ -1969,7 +1970,7 @@ def write_field_csv(res: Result, path):
     first lines are '#' comments with the pointing and setup."""
     out = field_table(res)
     m = out.meta
-    head = [f"# s4field {m['s4field']} star list",
+    head = [f"# skybound.py {m['skybound']} star list",
             f"# field centre {_hms(m['field_ra'], m['field_dec'])}"
             f" (RA {m['field_ra']:.6f}, Dec {m['field_dec']:.6f} deg)",
             f"# TCSPD offset from the target: RA.cos(dec) {m['offset_ra_cosdec_arcsec']:+.1f}\""
@@ -2222,7 +2223,7 @@ def resolve_sesame(name, mirrors=SESAME_MIRRORS, timeout=NETWORK_TIMEOUT):
     for url in mirrors:
         try:                                       # SIMBAD, then NED, then VizieR, as astropy asks
             q = url.rstrip("/") + "/SNV?" + urllib.parse.quote(name)
-            req = urllib.request.Request(q, headers={"User-Agent": f"s4field/{__version__}"})
+            req = urllib.request.Request(q, headers={"User-Agent": f"python/{__version__}"})
             with _urlopen(req, timeout) as r:
                 text = r.read().decode("utf-8", "replace")
             m = _re.search(r"%J\s*([0-9\.]+)\s*([\+\-\.0-9]+)", text)
@@ -2241,7 +2242,7 @@ class NameResolveError(Exception):
 def _tap_csv(query, timeout=NETWORK_TIMEOUT):
     import csv, io, urllib.parse, urllib.request
     url = EXOPLANET_TAP + "?" + urllib.parse.urlencode({"query": query, "format": "csv"})
-    req = urllib.request.Request(url, headers={"User-Agent": "s4field"})
+    req = urllib.request.Request(url, headers={"User-Agent": "skybound.py"})
     with _urlopen(req, timeout) as r:
         text = r.read().decode("utf-8", "replace")
     return list(csv.DictReader(io.StringIO(text)))
@@ -2407,7 +2408,7 @@ def _http(url, data=None, timeout=GAIA_TIMEOUT):
     """GET (data None) or POST form data. Returns (final URL, text)."""
     import urllib.parse, urllib.request
     body = urllib.parse.urlencode(data).encode() if data is not None else None
-    req = urllib.request.Request(url, data=body, headers={"User-Agent": f"s4field/{__version__}"})
+    req = urllib.request.Request(url, data=body, headers={"User-Agent": f"python/{__version__}"})
     with _urlopen(req, timeout) as r:
         return r.geturl(), r.read().decode("utf-8", "replace")
 
@@ -2598,7 +2599,7 @@ def _download(text, rz, cache_dir, lite, radius=CONE_RADIUS):
     for path, content in ((csv_path, text_csv),
                           (meta_path, json.dumps({
                               "target": text, "ra": rz.ra, "dec": rz.dec, "source": rz.source,
-                              "note": rz.note, "rows": n, "s4field": __version__,
+                              "note": rz.note, "rows": n, "skybound": __version__,
                               "catalogue": "lite" if lite else "full", "radius_deg": radius,
                               "service": GAVO_TAP if lite else GAIA_TAP,
                               "downloaded": datetime.now(timezone.utc).isoformat(timespec="seconds"),
@@ -2722,7 +2723,7 @@ def _smaller_cached(text, cache_dir, source, need):
 #
 # A browser page cannot read the ESA Gaia Archive, the NASA Exoplanet Archive
 # or MAST (no CORS headers; tested 2026-11-05 from file:// and localhost).
-# `s4field.py --serve` runs this script as a small HTTP API on 127.0.0.1 so
+# `skybound.py --serve` runs this script as a small HTTP API on 127.0.0.1 so
 # SkyBound can use the full pipeline -- same catalogue, cache and rules as the
 # command line. GET endpoints, two POSTs, JSON answers, CORS open to any page:
 #
@@ -2796,7 +2797,7 @@ def cone_json(tab, rz):
             "i_sdss_mag", "z_sdss_mag", "mag_est", "V", "V_source"]
     t = Stars({c: tab[c] for c in keep if c in tab.colnames})
     lite = bool(tab.meta.get("lite"))
-    return {"s4field": __version__, "epoch_positions": GAIA_EPOCH,
+    return {"skybound": __version__, "epoch_positions": GAIA_EPOCH,
             "target": {"text": rz.text, "ra": rz.ra, "dec": rz.dec, "source": rz.source,
                        "note": rz.note},
             "catalogue": {"note": rz.catalogue, "lite": lite,
@@ -2835,7 +2836,7 @@ def result_json(res: Result):
             warnings.append(f"No usable comparison star in {', '.join(dead)} at this pointing, so no "
                             f"eta there. The star list says why each star in the field was not used.")
     out = {
-        "s4field": __version__,
+        "skybound": __version__,
         "target": {"text": rz.text if rz else "",
                    "source_id": None if blank else str(t["source_id"]), "blank": blank,
                    "ra": t["ra"], "dec": t["dec"], "G": t["G"], "bp_rp": t["bp_rp"],
@@ -2924,7 +2925,7 @@ def report_fov(res: Result, name=""):
     """The text report for a loaded FoV (basic mode, one band)."""
     s, b, t = res.settings, res.best, res.target
     band = s.bands[0]
-    L = ["=" * 74, f"  Field finder for {name or 'a loaded FoV'}  (s4field {__version__}, basic, {band})", "=" * 74]
+    L = ["=" * 74, f"  Field finder for {name or 'a loaded FoV'}  (skybound.py {__version__}, basic, {band})", "=" * 74]
     rz = t.get("resolution")
     if t.get("blank"):
         L.append(f"  Position {rz.text if rz else ''}: no Gaia star there -- no comparison stars.")
@@ -2976,7 +2977,7 @@ def result_json_fov(res: Result, name=""):
                         "star in the field was not used.")
     tm = (lambda c: None if blank else float(res.stars[c][t["index"]]))
     out = {
-        "s4field": __version__, "generic": True,
+        "skybound": __version__, "generic": True,
         "target": {"text": rz.text if rz else "", "source_id": None if blank else str(t["source_id"]),
                    "blank": blank, "ra": t["ra"], "dec": t["dec"], "G": t["G"], "bp_rp": t["bp_rp"],
                    "V": tm("V"), "mag": tm(mag_col(band)), "epoch": t["epoch"],
@@ -3103,7 +3104,7 @@ def cached_cone(text, cache_dir, source="auto", need=0.0):
 
 
 class Api:
-    """s4field's helper API without HTTP: get(path, query) and post(path, body)
+    """skybound.py's helper API without HTTP: get(path, query) and post(path, body)
     return (status, JSON-able dict). The local helper (serve) puts HTTP around
     it; SkyBound's in-browser engine calls it directly, the same code.
 
@@ -3159,11 +3160,11 @@ class Api:
                 except ArchiveUnreachable:
                     _esa_unreachable()
                     raise
-                print(f"[s4field] full Gaia cone for '{text}' cached in the background: "
+                print(f"[skybound] full Gaia cone for '{text}' cached in the background: "
                       f"the next request uses it", file=sys.stderr, flush=True)
             except Exception as e:                   # ESA down or slow: keep the reduced cone
                 first = str(e).strip().splitlines()[0][:160] if str(e).strip() else type(e).__name__
-                print(f"[s4field] full Gaia cone for '{text}' not available ({first}); using the "
+                print(f"[skybound] full Gaia cone for '{text}' not available ({first}); using the "
                       f"reduced cone, next try in {UPGRADE_EVERY // 60} min", file=sys.stderr, flush=True)
             finally:
                 with self.state:
@@ -3191,7 +3192,7 @@ class Api:
                 for lite in order:
                     try:
                         _download(text, rz, self.cache_dir, lite, radius)
-                        print(f"[s4field] larger Gaia cone ({radius:g} deg) for '{text}' cached in the "
+                        print(f"[skybound] larger Gaia cone ({radius:g} deg) for '{text}' cached in the "
                               f"background: the next request uses it", file=sys.stderr, flush=True)
                         return
                     except GaiaArchiveError as e:
@@ -3200,7 +3201,7 @@ class Api:
                         errors.append(str(e).strip().splitlines()[0][:120] if str(e).strip() else "failed")
                 raise GaiaArchiveError("; ".join(errors))
             except Exception as e:
-                print(f"[s4field] larger Gaia cone for '{text}' not available ({str(e)[:200]}); using the "
+                print(f"[skybound] larger Gaia cone for '{text}' not available ({str(e)[:200]}); using the "
                       f"cached one, next try in {UPGRADE_EVERY // 60} min", file=sys.stderr, flush=True)
             finally:
                 with self.state:
@@ -3249,7 +3250,7 @@ class Api:
         paths = glob.glob(os.path.join(self.cache_dir, "cone_*.csv"))
         cached = sorted(os.path.basename(p)[5:-4] for p in paths)
         updated = max((os.path.getmtime(p) for p in paths), default=0.0)
-        return {"s4field": __version__, "cache_dir": os.path.abspath(self.cache_dir), "source": self.source,
+        return {"skybound": __version__, "cache_dir": os.path.abspath(self.cache_dir), "source": self.source,
                 "cached": cached, "updated": updated, "esa_down_until": _ESA_DOWN_UNTIL if esa_down() else 0.0}
 
     def forget(self, raw):
@@ -3354,7 +3355,7 @@ def make_handler(cache_dir="cones", source="auto"):
     site = site_root()
 
     class Handler(BaseHTTPRequestHandler):
-        server_version = f"s4field/{__version__}"
+        server_version = f"python/{__version__}"
 
         def _file(self, rel):
             """A file of the SkyBound page itself (only inside its folder), so that
@@ -3422,7 +3423,7 @@ def make_handler(cache_dir="cones", source="auto"):
             return self._send(*api.get(u.path, q))
 
         def log_message(self, fmt, *args):
-            print(f"[s4field] {self.address_string()} {fmt % args}", file=sys.stderr)
+            print(f"[skybound] {self.address_string()} {fmt % args}", file=sys.stderr)
 
     return Handler
 
@@ -3446,10 +3447,10 @@ def serve(port=SERVE_PORT, cache_dir="cones", source="auto", ready=None):
     from http.server import ThreadingHTTPServer
     httpd = ThreadingHTTPServer(("127.0.0.1", port), make_handler(cache_dir, source))
     url = f"http://127.0.0.1:{httpd.server_port}/"
-    print(f"s4field {__version__} helper on {url}api/status "
+    print(f"skybound.py {__version__} helper on {url}api/status "
           f"(cache: {cache_dir}/, catalogue: {source}). Ctrl-C to stop.", file=sys.stderr, flush=True)
     if site_root():
-        print(f"SkyBound itself, with s4field connected, in any browser: {url}", file=sys.stderr, flush=True)
+        print(f"SkyBound itself, with skybound.py connected, in any browser: {url}", file=sys.stderr, flush=True)
     if ready is not None:
         ready(httpd)
     try:
@@ -3474,7 +3475,7 @@ def _coord(text):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description="SPARC4 comparison-star field finder (see S4FIELD.md)")
-    ap.add_argument("--version", action="version", version=f"s4field {__version__}")
+    ap.add_argument("--version", action="version", version=f"skybound.py {__version__}")
     ap.add_argument("--gaia", help="use this Gaia DR3 CSV instead of downloading (see --adql)")
     ap.add_argument("--cache-dir", default="cones",
                     help="where downloaded cones are kept (default: ./cones)")
