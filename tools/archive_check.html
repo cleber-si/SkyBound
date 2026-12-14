@@ -31,7 +31,7 @@ const CHECKS = [
     init: { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
             body: form({ REQUEST: "doQuery", LANG: "ADQL", FORMAT: "csv", QUERY: "SELECT TOP 1 source_id FROM gaiadr3.gaia_source" }) },
     ok: (t) => /source_id/.test(t) },
-  { name: "ESA Gaia Archive (TAP, async job)", use: "how s4field asks ESA",
+  { name: "ESA Gaia Archive (TAP, async job)", use: "how skybound.py asks ESA",
     url: "https://gea.esac.esa.int/tap-server/tap/async",
     init: { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
             body: form({ REQUEST: "doQuery", LANG: "ADQL", FORMAT: "csv", PHASE: "RUN", QUERY: "SELECT TOP 1 source_id FROM gaiadr3.gaia_source" }) },

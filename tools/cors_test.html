@@ -155,7 +155,7 @@ const TESTS = [
   { group: "Gaia catalogue", id: "G1", label: "ESA Gaia Archive, quick query (sync)",
     link: tapGet(ESA, SMALL("gaiadr3.gaia_source")),
     run: async () => { const { body } = await textOf(tapGet(ESA, SMALL("gaiadr3.gaia_source"))); return `${csvRows(body)} rows`; } },
-  { group: "Gaia catalogue", id: "G2", label: "ESA Gaia Archive, full AU Mic cone (async job, as s4field does it)",
+  { group: "Gaia catalogue", id: "G2", label: "ESA Gaia Archive, full AU Mic cone (async job, as skybound.py does it)",
     link: ESA + "/async",
     run: async (note) => {
       const body = await tapAsync(ESA, CONE_ADQL, note);

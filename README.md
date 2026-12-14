@@ -34,12 +34,12 @@ The page opens without a target: the plot shows the night and the Moon until you
 
 **A first visit** opens with no observatory and no target: the telescope box and the world map wait for an observatory, and **+** beside *Targets* glows until the first target is added. The observatory chosen (a listed one, or a custom site with its coordinates, height and time zone) is kept in this browser, so the page opens on it next time.
 
-1. **Target.** Open *New target* with **+** beside *Targets*, type a name (a star, exoplanet host, TOI or Gaia DR3 ID) and press *Find*, or type RA and Dec (J2000) and press *Add*; the button changes with what you type, and the line under it says what will happen. With RA and Dec, a name typed too becomes the target's name, with no lookup; without one it becomes *Target 1*, *Target 2*, … RA is in hours (`18 11 58.1`, `18:11:58`, `18.199`) or degrees (a plain number over 24). You can also paste both coordinates into the name box. A name already in the target list, or looked up before in this browser, needs no lookup (the message then offers *look it up anew*). Otherwise the reference tables come first, then the s4field helper when it is in use, or else the online services (Sesame) from the browser: the same order in every mode (see below). The form empties and closes once the target is in the list; Esc closes it too. The pin keeps it open between targets (kept in this browser).
+1. **Target.** Open *New target* with **+** beside *Targets*, type a name (a star, exoplanet host, TOI or Gaia DR3 ID) and press *Find*, or type RA and Dec (J2000) and press *Add*; the button changes with what you type, and the line under it says what will happen. With RA and Dec, a name typed too becomes the target's name, with no lookup; without one it becomes *Target 1*, *Target 2*, … RA is in hours (`18 11 58.1`, `18:11:58`, `18.199`) or degrees (a plain number over 24). You can also paste both coordinates into the name box. A name already in the target list, or looked up before in this browser, needs no lookup (the message then offers *look it up anew*). Otherwise the reference tables come first, then the skybound.py helper when it is in use, or else the online services (Sesame) from the browser: the same order in every mode (see below). The form empties and closes once the target is in the list; Esc closes it too. The pin keeps it open between targets (kept in this browser).
    - **The target list** is the one place to choose a target: click a name to select it. The status, timers, pointing bar and comparison field follow the selected target; the airmass plot shows every target in its own colour (the dot beside each name), the selected one thicker, and clicking a name in the plot's legend selects it too.
      - × removes a target. ✎ renames one given by its coordinates (typed, or from a file); a looked-up name is the object's own and has no ✎. Two targets can't share a name, and a name you give is never sent to a lookup service.
      - ▾ beside the × opens the target's menu:
        - *Remove from the list* does what × does.
-       - *Remove and forget* also deletes what is kept for the target (a second click confirms): its looked-up name, its mosaics, and its star lists. That means those kept by s4field on this computer (in `cones/`, from s4field 0.19.0) and those kept by the in-browser s4field.
+       - *Remove and forget* also deletes what is kept for the target (a second click confirms): its looked-up name, its mosaics, and its star lists. That means those kept by skybound.py on this computer (in `cones/`, from skybound.py 0.19.0) and those kept by the in-browser skybound.py.
        - *Download its star list again* fetches a fresh copy from Gaia and shows it in the comparison field: after a new Gaia release, or when a list looks wrong. The comparison field's catalogue line points to it after a cached list. If the download fails, the list you had is still used.
      - Drag a target by ⋮⋮ to change the order (mouse or finger), or use the ↑ ↓ keys on ⋮⋮. *A–Z* sorts by name, with numbers in order (TOI-2440 before TOI-10001); you can rearrange by hand afterwards.
      - The list shows 3 targets and scrolls for more; while you drag a target, holding it at the list's top or bottom edge scrolls the list. A filter box appears above the list once it has more than 8 targets.
@@ -85,14 +85,14 @@ The page remembers the telescope, the instrument, the loaded FoV files, the comp
 
 The field card works for any instrument. Choose it under *Instrument*. The choice is independent of the telescope, so you can try a visiting instrument, or another telescope's camera, on your targets.
 
-- **SPARC4 (built in).** It uses the measured footprint of the four channels, the polarimetric second image and the guider. s4field ranks the comparison stars in g, r, i and z, in Basic or Advanced mode. Without the helper, SkyBound still draws its footprint and guider on the sky image.
+- **SPARC4 (built in).** It uses the measured footprint of the four channels, the polarimetric second image and the guider. skybound.py ranks the comparison stars in g, r, i and z, in Basic or Advanced mode. Without the helper, SkyBound still draws its footprint and guider on the sky image.
 - **Any other instrument**, in either of two ways:
   - ***Load FoV…*** takes the file that Aladin's *File → Load instrument FoV* uses: an XML/VOTable in either of its dialects. The newer one has a `Shape` of `Polygon` (`xPtPosition`, `yPtPosition`) or `Circle` per table; the older ESO/CDS one has `Region = Polygon` tables with `VertexRAOffset`, `VertexDecOffset`. Units of arcsec, arcmin, deg or mas are read.
   - ***New FoV…*** makes a rectangular detector from its numbers: pixels across, pixel size and the telescope's focal length (or the plate scale directly), its centre's offset from the pointing, and optionally a fixed guider box or a guide probe in a patrol annulus. There are presets for the OPD telescopes (1.6 m Perkin-Elmer f/10, 0.6 m Boller & Chivens f/13.5, 0.6 m Zeiss f/12.5) and common Andor and Apogee detectors. An Andor iKon-L 936 gives 0.344″/px and 11.7′ on the B&C, and 0.371″/px and 12.7′ on the Zeiss. These are nominal values: check them against a solved image, since a focal reducer changes them.
 
   Loaded and new FoVs stay in this browser until you remove them.
 
-  - **Comparison stars** (helper 0.13): s4field ranks them by brightness in the **Band** you choose beside *Field PA*. The bands are V (default), Gaia G, or Gaia's synthetic g, r, i, z. It uses the basic-mode rules: the ΔV window, *at most* N stars, Gaia quality, isolation, and the edge margin on the instrument's own detector(s), so chip gaps are avoided too. There is no exposure model. The summary gives the offset from the target, the comparisons and η in that band.
+  - **Comparison stars** (helper 0.13): skybound.py ranks them by brightness in the **Band** you choose beside *Field PA*. The bands are V (default), Gaia G, or Gaia's synthetic g, r, i, z. It uses the basic-mode rules: the ΔV window, *at most* N stars, Gaia quality, isolation, and the edge margin on the instrument's own detector(s), so chip gaps are avoided too. There is no exposure model. The summary gives the offset from the target, the comparisons and η in that band.
     - Drag the field to score another pointing; *Recommended* goes back, *Centre* puts the target in the middle. After the guide probe is turned by hand, *Best guide star* turns it back to the best star.
     - *Field PA* turns the FoV east of north, 0° by default (its y axis to the north), and the field is scored again.
   - ***Regions…*** lists the regions with the role SkyBound gave each:
@@ -114,7 +114,7 @@ The field card works for any instrument. Choose it under *Instrument*. The choic
 
 ### Mosaics
 
-*Mosaic* (beside *Field*, above the instrument) covers an area around the target with tiles of the chosen instrument's science area. SPARC4's is the 5.79′ area its four channels share. The whole mosaic turns with *Field PA*: a loaded or new FoV shares it with its field; SPARC4's mosaic keeps its own (its comparison field stays at PA 0, s4field's geometry).
+*Mosaic* (beside *Field*, above the instrument) covers an area around the target with tiles of the chosen instrument's science area. SPARC4's is the 5.79′ area its four channels share. The whole mosaic turns with *Field PA*: a loaded or new FoV shares it with its field; SPARC4's mosaic keeps its own (its comparison field stays at PA 0, skybound.py's geometry).
 
 - **Size:** *Tiles* columns × rows, or an area in arcmin, which gives the number of tiles; and the **overlap**, 15% by default. The summary shows the area covered, the step between tiles and the progress.
 - **Labels:** columns A, B, … run from East to West and rows 1, 2, … from North to South, as in AstroMosaic. Tiles are laid out on the tangent plane around the target, so a turned grid stays exact. AstroMosaic's M42 table (8 × 8 tiles of 5.6′ at 10%) is reproduced to 0.3″ (`tools/fov_test.html`).
@@ -138,27 +138,29 @@ The field card works for any instrument. Choose it under *Instrument*. The choic
 
 ### Kept in this browser
 
-Everything SkyBound remembers stays in this browser: nothing is sent anywhere. The section *Kept in this browser* (before *Assumptions*) lists it in groups, with what each holds and its size: the observatory and pointing limits, the target list, names already looked up, the in-browser s4field's star lists, the comparison-field settings, the instruments you added, mosaics, all-sky cameras, and display choices. Any SkyBound data no group names is listed as *Other*.
+Everything SkyBound remembers stays in this browser: nothing is sent anywhere. The section *Kept in this browser* (before *Assumptions*) lists it in groups, with what each holds and its size: the observatory and pointing limits, the target list, names already looked up, the in-browser skybound.py's star lists, the comparison-field settings, the instruments you added, mosaics, all-sky cameras, and display choices. Any SkyBound data no group names is listed as *Other*.
 
 - **Erase the selected** (a second click confirms) removes those groups and reloads the page; what was erased starts as on a first visit (with no observatory, the map waits for one). Handy after a long observing run.
 - **Save to a file** writes the selected groups to one JSON file (`skybound_settings_<date>.json`); the star lists are left out, since they are downloaded again when needed. **Import…** reads such a file, says what it holds, and on *Import and reload* replaces those groups in this browser, leaving the others as they are. Use it to move your setup to another computer or browser, or to keep a copy before erasing.
-- The local s4field helper's star lists live in its `cones` folder on your computer, which the page can't reach.
+- The local skybound.py helper's star lists live in its `cones` folder on your computer, which the page can't reach.
 
-### The s4field helper
+### The skybound.py helper
 
-The comparison field needs *s4field*, a Python script in this repository, running on your computer: web pages are not allowed to query the Exoplanet Archive or the Gaia archive themselves. Name lookup uses it too when it runs, but has fallbacks.
+The comparison field needs *skybound.py*, a Python script in this repository, running on your computer: web pages are not allowed to query the Exoplanet Archive or the Gaia archive themselves. Name lookup uses it too when it runs, but has fallbacks.
 
 ```bash
-python3 s4field/s4field.py --serve        # from this folder; Ctrl-C to stop
+python3 python/skybound.py --serve        # from this folder; Ctrl-C to stop
 ```
 
 The helper needs Python 3.9 or newer with numpy (matplotlib only for its command-line charts). It listens only on `127.0.0.1:8417`, and also serves SkyBound itself there: open http://127.0.0.1:8417/ and the page is already connected, in any browser. That is the way on Safari, which never lets an https:// website reach a program on the computer. The first time a target is used, it downloads that target's Gaia DR3 cone: from the ESA Gaia Archive, or from GAVO's reduced copy when ESA is down. After ESA fails to answer, the helper goes straight to GAVO for 30 minutes, so new targets don't each wait for it. It keeps the cone in `cones/`, so the same target later works offline, for example at the telescope.
 
-s4field also works on its own from the command line. Its rules, validation and options are documented in [`s4field/S4FIELD.md`](s4field/S4FIELD.md).
+skybound.py also works on its own from the command line. Its rules, validation and options are documented in [`python/README.md`](python/README.md).
 
-### s4field in the browser (no install)
+Before SkyBound 2.0.0 it was `s4field/s4field.py`. If you still start `s4field.py --serve`, SkyBound says it is the old helper: stop it and start `python3 python/skybound.py --serve` instead. Your `cones/` folder is used as it is.
 
-The comparison-field panel can also run s4field inside the browser: click **Compute here, in this browser**. The page downloads Python and numpy once (Pyodide 0.29.5, about 11 MB, kept by the browser) and runs the same `s4field/s4field.py` in a Web Worker ([`js/engine-worker.js`](js/engine-worker.js), started by [`js/engine.js`](js/engine.js)). It answers exactly what the helper answers, but more slowly. Timed on the same five fields (SPARC4 basic, advanced and polarimetric, a chosen pointing, ROBO43), a field took 2 to 4 times as long in the browser: 0.3–0.5 s instead of 0.13–0.19 s for SPARC4, 1.2 s instead of 0.6 s for ROBO43. Starting it takes a few more seconds on each visit. The field card says which is faster (the helper) and which is slower (in the browser). The Gaia star lists it downloads are kept in the browser, so a target used once works offline later. The choice is remembered; **Switch off** goes back to the helper.
+### skybound.py in the browser (no install)
+
+The comparison-field panel can also run skybound.py inside the browser: click **Compute here, in this browser**. The page downloads Python and numpy once (Pyodide 0.29.5, about 11 MB, kept by the browser) and runs the same `python/skybound.py` in a Web Worker ([`js/engine-worker.js`](js/engine-worker.js), started by [`js/engine.js`](js/engine.js)). It answers exactly what the helper answers, but more slowly. Timed on the same five fields (SPARC4 basic, advanced and polarimetric, a chosen pointing, ROBO43), a field took 2 to 4 times as long in the browser: 0.3–0.5 s instead of 0.13–0.19 s for SPARC4, 1.2 s instead of 0.6 s for ROBO43. Starting it takes a few more seconds on each visit. The field card says which is faster (the helper) and which is slower (in the browser). The Gaia star lists it downloads are kept in the browser, so a target used once works offline later. The choice is remembered; **Switch off** goes back to the helper.
 
 It needs the archives to let web pages read them (CORS). [`tools/archive_check.html`](tools/archive_check.html) asks each one (ESA, GAVO, Sesame, NASA Exoplanet Archive) and reports which do. In the November 2026 checks, GAVO answered web pages and the ESA archive did not; the engine then uses GAVO's reduced Gaia DR3 list (no variability or non-single-star flags, g/r/i/z from colour relations) and says so on the field card. After ESA refuses once, the engine goes straight to GAVO for 12 hours, across visits, then asks ESA again in case it has started to allow web pages. In the browser the field is requested by coordinates, since the NASA Exoplanet Archive doesn't answer web pages either. The page asks for its own scripts as `js/….js?v=<version>`, so after an update the browser cannot mix the new page with scripts kept from an older one. For testing, `?pyodide=URL` loads Pyodide from somewhere other than its CDN.
 
@@ -167,7 +169,7 @@ It needs the archives to let web pages read them (CORS). [`tools/archive_check.h
 SkyBound is a static page, so GitHub Pages can serve it as it is: `index.html` at the repository root, with `.nojekyll` so every file is served unchanged. Before publishing:
 
 - **Commit `js/targets.js`.** It is the offline name index, built from your `reference_tables/` by `tools/build_targets.py`; without it, names that the online resolvers don't know can't be found.
-- **The helper is opt-in there.** A public site reaching a program on the visitor's computer makes the browser ask first (Chrome's "local network access" prompt; a refusal sticks for that site). So on a hosted page SkyBound doesn't look for s4field until you click *Use my local helper* in the field card; the choice is remembered. Opened from disk or from `localhost`, it looks for the helper as before.
+- **The helper is opt-in there.** A public site reaching a program on the visitor's computer makes the browser ask first (Chrome's "local network access" prompt; a refusal sticks for that site). So on a hosted page SkyBound doesn't look for skybound.py until you click *Use my local helper* in the field card; the choice is remembered. Opened from disk or from `localhost`, it looks for the helper as before.
 - **Without the helper**, everything but the comparison stars works: visibility, targets and name lookup, FoVs and their sky drawing, mosaics and their exports. Comparison stars computed in the browser itself (no install, after a download the user agrees to) are the next step.
 
 ### Name lookup
@@ -175,7 +177,7 @@ SkyBound is a static page, so GitHub Pages can serve it as it is: `index.html` a
 The target list comes first: a name already in it is used as it is, with no lookup. Then `js/lookup.js` tries, fastest first:
 
 1. **Names looked up online before**, kept in this browser (up to 500): no network at all. The message says "remembered from <date>"; pressing *Find* again looks the name up anew. The helper's answers are kept too.
-2. **The reference tables**, offline: `js/targets.js`, an index of the catalogue CSVs that `toi_transits.py` keeps in its `reference_tables/` folder. It is about 0.4 MB, fetched once when the name box is first used, and answers in a fraction of a second. Its positions are the catalogues' own (Gaia's epoch for the NASA tables): a few arcseconds from SIMBAD's epoch-2000 position for fast-moving stars such as AU Mic, which changes nothing SkyBound computes, since s4field matches the Gaia star itself. Build or refresh it with
+2. **The reference tables**, offline: `js/targets.js`, an index of the catalogue CSVs that `toi_transits.py` keeps in its `reference_tables/` folder. It is about 0.4 MB, fetched once when the name box is first used, and answers in a fraction of a second. Its positions are the catalogues' own (Gaia's epoch for the NASA tables): a few arcseconds from SIMBAD's epoch-2000 position for fast-moving stars such as AU Mic, which changes nothing SkyBound computes, since skybound.py matches the Gaia star itself. Build or refresh it with
 
    ```bash
    python3 tools/build_targets.py /path/to/reference_tables
@@ -195,9 +197,9 @@ The message under the name box says which source answered. `tools/lookup_test.ht
 | Path | What it is |
 |---|---|
 | `index.html` | SkyBound: page, styles and sky calculations |
-| `js/field.js` | Field card (comparison field and mosaics) and name lookup (talks to s4field: the helper or the in-browser engine) |
-| `js/engine.js` | Starts s4field inside the browser (Pyodide in a Web Worker) and passes the field card's requests to it |
-| `js/engine-worker.js` | The Web Worker: loads Pyodide, numpy and `s4field/s4field.py`, keeps the Gaia star lists in the browser |
+| `js/field.js` | Field card (comparison field and mosaics) and name lookup (talks to skybound.py: the helper or the in-browser engine) |
+| `js/engine.js` | Starts skybound.py inside the browser (Pyodide in a Web Worker) and passes the field card's requests to it |
+| `js/engine-worker.js` | The Web Worker: loads Pyodide, numpy and `python/skybound.py`, keeps the Gaia star lists in the browser |
 | `js/sites.js` | The observatories (SkyBound's telescopes, then astropy's registry), built by `tools/build_sites.py` |
 | `js/site.js` | Finding the observatory: search, the world map, your location and its height (Open-Meteo elevation), the request link, and the weather (Open-Meteo) |
 | `js/worldmap.js` | Land outlines for the map (Natural Earth 1:110m, public domain) |
@@ -209,18 +211,18 @@ The message under the name box says which source answered. `tools/lookup_test.ht
 | `js/fov.js` | Instrument fields of view: built-in SPARC4, the Aladin FoV parser, roles, per-instrument settings, the New FoV builder, mosaic tiling, the browser's FoV library |
 | `js/lookup.js` | Name lookup in the page: remembered names, the reference tables, then Sesame or GAVO from the browser |
 | `js/targets.js` | Offline name index, built by `tools/build_targets.py` (not in the repository until you build it) |
-| `s4field/` | s4field: field finder, its documentation and tests |
+| `python/` | skybound.py: field finder, its documentation and tests |
 | `assets/` | Logo files: mark, lockups (light and dark), app icon, favicon source, apple-touch-icon |
 | `tools/` | `build_targets.py` (the offline name index), `build_sites.py` (the observatories), `build_borders.py` (the map's borders) and browser checks: `archive_check.html` (which archives the in-browser engine can reach), `cors_test.html`, `cors_test2.html` (which services a web page can reach), `helper_test.html` (is the helper reachable), `lookup_test.html` (which lookup layers work), `fov_test.html` (the FoV parser on `fov_samples/`: Aladin files of SPARC4, Subaru HSC and FOCAS IFU, WEAVE LIFU, Seimei TriCCS and KOOLS-IFU, an approximate GMOS-N box, and the orientation check) |
-| `cones/` | Downloaded Gaia cones (created by s4field; not in git) |
+| `cones/` | Downloaded Gaia cones (created by skybound.py; not in git) |
 
 ## Tests
 
 ```bash
-python3 -m unittest discover -s s4field -p "test_*.py"
+python3 -m unittest discover -s python -p "test_*.py"
 python3 -m unittest discover -s tools -p "test_*.py"     # the name-index builder
 ```
 
-See `s4field/S4FIELD.md`, section 13, for the end-to-end tests that need saved Gaia cones.
+See `python/README.md`, section 13, for the end-to-end tests that need saved Gaia cones.
 
 The FoV parser is checked in a browser: from this folder run `python3 -m http.server`, then open `http://localhost:8000/tools/fov_test.html`. All checks should pass.

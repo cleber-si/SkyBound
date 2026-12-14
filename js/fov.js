@@ -7,7 +7,7 @@
               (two circles on the centre), it can be turned around it
      patrol   the circles bounding where a guide probe can go
      other    drawn, nothing else
-   SPARC4 is built in (measured four-channel footprint, s4field does the
+   SPARC4 is built in (measured four-channel footprint, skybound.py does the
    comparison stars). Any other FoV comes from an Aladin "Load instrument FoV"
    file (XML/VOTable), in either of its two dialects:
      - dal:footprint.geom: one TABLE per shape, PARAM Shape = Polygon (FIELDs
@@ -22,7 +22,7 @@
 const FoV = (() => {
   const STORE = "skybound.fovs.v1", SEL = "skybound.fov.sel.v1";
   const ROLES = ["science", "guider", "patrol", "other"];
-  // how a loaded FoV's comparison stars are chosen (s4field basic mode); kept with the FoV
+  // how a loaded FoV's comparison stars are chosen (skybound.py basic mode); kept with the FoV
   const BANDS = ["V", "G", "g", "r", "i", "z"];
   const DEFAULTS = { band: "V", margin: 12, iso: 7.5, split: null, guide: null };   // split {sep, pa}; guide [Gmin, Gmax]
   const settingsOf = (fov) => ({ ...DEFAULTS, ...((fov && fov.settings) || {}) });
@@ -42,13 +42,13 @@ const FoV = (() => {
   const r2 = (x) => Math.round(x * 1000) / 1000;   // 1 mas: IFU fibres are ~1″
 
   /* ---- SPARC4, built in ---------------------------------------------------- */
-  // s4field footprints("LARGE"): the area common to the four channels, and the
+  // skybound.py footprints("LARGE"): the area common to the four channels, and the
   // channels themselves (2026 pipeline WCS); the guider of sparc4_fov.xml
   const SPARC4 = {
-    id: "builtin:sparc4", builtin: true, engine: "s4field",
+    id: "builtin:sparc4", builtin: true, engine: "skybound",
     name: "SPARC4 · OPD 1.6 m", telescope: "OPD 1.6 m (Perkin-Elmer)", instrument: "SPARC4",
-    description: "four simultaneous channels g r i z; comparison stars by s4field",
-    origin: "measured from the 2026 pipeline WCS (s4field); guider from sparc4_fov.xml",
+    description: "four simultaneous channels g r i z; comparison stars by skybound.py",
+    origin: "measured from the 2026 pipeline WCS (skybound.py); guider from sparc4_fov.xml",
     rollable: false,
     guide: { label: "Guider setup angle", zero: 180, g: [8, 14] },
     regions: [
@@ -163,7 +163,7 @@ const FoV = (() => {
 
   // the best guide star for a probe guider: stars {x, y, G} [arcsec E, N of the
   // field centre]; the brightest one, in the G range rng [Gmin, Gmax] if given,
-  // that the probe can hold at least `margin` inside its box (as s4field: 15″).
+  // that the probe can hold at least `margin` inside its box (as skybound.py: 15″).
   // The probe is turned so that its box's centre lies on the star's position
   // angle. Returns { ppa, star } or null.
   function bestProbe(fov, stars, rng, margin) {

@@ -1,9 +1,9 @@
 "use strict";
 /* SkyBound · the in-browser comparison-star engine, page side.
 
-   Starts js/engine-worker.js (s4field.py on Pyodide) when the visitor agrees to
-   the one-time download, and answers requests shaped like the s4field helper's
-   HTTP API: S4Engine.request("GET", "/api/field", {target: ...}) resolves to
+   Starts js/engine-worker.js (skybound.py on Pyodide) when the visitor agrees to
+   the one-time download, and answers requests shaped like the skybound.py helper's
+   HTTP API: PyEngine.request("GET", "/api/field", {target: ...}) resolves to
    {status, body} as the helper would answer. The visitor's choice is kept in the
    browser ("skybound.engine.v1"); later visits start the engine from the
    browser's cache.
@@ -11,7 +11,7 @@
    For testing, ?pyodide=URL loads Pyodide from another place than its CDN.
    By Cleber Silva · UFC/MALTED */
 
-const S4Engine = (() => {
+const PyEngine = (() => {
   const PYODIDE = "https://cdn.jsdelivr.net/pyodide/v0.29.5/full/";
   const SIZE_MB = 11;                    // Python + numpy, as downloaded (compressed), once
   const PREF = "skybound.engine.v1";
@@ -42,7 +42,7 @@ const S4Engine = (() => {
   const VER = (() => { try { const q = new URL(document.currentScript.src).search; return q || ""; } catch (e) { return ""; } })();
 
   // when the ESA archive last refused this browser: kept across visits, so a new visit
-  // goes straight to GAVO too, until s4field asks ESA again (see ESA_SKIP in the worker)
+  // goes straight to GAVO too, until skybound.py asks ESA again (see ESA_SKIP in the worker)
   const ESA_KEY = "skybound.engine.esaDownUntil";
   const esaDownUntil = () => { try { return +localStorage.getItem(ESA_KEY) || 0; } catch (e) { return 0; } };
   function keepEsa(st) {
@@ -93,7 +93,7 @@ const S4Engine = (() => {
           keepEsa(status);
           emit({ type: "updated", status });
         } else if (m.type === "log") {
-          console.info("[s4field engine]", m.text);
+          console.info("[skybound.py engine]", m.text);
         }
       };
       worker.onerror = (ev) => {

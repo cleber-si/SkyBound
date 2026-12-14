@@ -1,10 +1,10 @@
 "use strict";
 /* SkyBound · target name lookup and the field card: the SPARC4 comparison field
    (OPD 1.6 m), or any instrument's FoV loaded from an Aladin file (js/fov.js).
-   Both are done by s4field, running on this computer as a small local server
+   Both are done by skybound.py, running on this computer as a small local server
    (without it, names are looked up by js/lookup.js: online from the browser,
    then the reference tables)
-   (`python3 s4field/s4field.py --serve`, http://127.0.0.1:8417): a web page
+   (`python3 python/skybound.py --serve`, http://127.0.0.1:8417): a web page
    cannot query SIMBAD/Sesame, the Exoplanet Archive or the Gaia archive itself
    (no CORS), the helper can. This file asks it and draws the answer. It reads
    SkyBound's state (SB_STATE, set by render) and its sky functions
@@ -36,18 +36,20 @@ const Field = (() => {
   const NO_IMAGE = "none";                             // no sky image at all: faster, and nothing to download
   const surveyName = (id) => (SURVEYS.find((x) => x[0] === id) || [id, id])[1].split(" · ")[0];
   const HELPER = "http://127.0.0.1:8417";
-  const MIN_HELPER = "0.13.0";          // ... and any instrument's FoV (POST /api/fov)
-  // SPARC4 guider (s4field GUIDER_*), used if the helper does not send them
+  const MIN_HELPER = "0.20.0";          // skybound.py (s4field before SkyBound 2.0.0: told apart below)
+  // SPARC4 guider (skybound.py GUIDER_*), used if the helper does not send them
   const GUIDER = { r_in: 569.68, r_out: 758.68, r_box: 664.18, box: 189.0 };
   const st = { js: null, rec: null, key: null, busy: false, pending: false, computed: false,
                plannedKey: null, tab: "basic", name: null, nameFor: null, lastTarget: null,
                helper: null, at: null, fo: null, pa: null, guiderTouched: false,
                v: null, preset: "field", imgFor: null, drag: null,
-               // the instrument (js/fov.js); a loaded FoV is drawn here, s4field only does SPARC4
+               // the instrument (js/fov.js); a loaded FoV is drawn here, skybound.py only does SPARC4
                fov: null, fpa: 0, ppa: null, ppaTouched: false, foFor: null, fovRev: 0, fids: new Map(),
                mode: "field" };      // "field" (comparison stars) or "mosaic"
-  const isS4 = () => !st.fov || st.fov.engine === "s4field";
-  const CONE_R = 0.27 * 3600;           // s4field's Gaia cone around the target [arcsec]
+  const isS4 = () => !st.fov || st.fov.engine === "skybound";
+  const CONE_R = 0.27 * 3600;           // skybound.py's Gaia cone around the target [arcsec]
+  // the helper's version as SkyBound shows it: s4field before 2.0.0 answered {"s4field": version}
+  const helperName = (js) => (js && js.skybound ? `skybound.py ${js.skybound}` : js && js.s4field ? `s4field ${js.s4field}` : "an unknown helper");
   const verOK = (v) => {
     const a = String(v || "0").split(".").map(Number), b = MIN_HELPER.split(".").map(Number);
     for (let i = 0; i < 3; i++) if ((a[i] || 0) !== b[i]) return (a[i] || 0) > b[i];
@@ -57,7 +59,7 @@ const Field = (() => {
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const sgn = (x, n = 1) => (x < 0 ? "−" : "+") + Math.abs(x).toFixed(n);
   const sb = () => (typeof SB_STATE !== "undefined" ? SB_STATE : null);
-  // the target's identity: its Gaia ID, or its position when no star is there (s4field "blank")
+  // the target's identity: its Gaia ID, or its position when no star is there (skybound.py "blank")
   const tkey = (js) => (js && js.target ? js.target.source_id || `${js.target.ra.toFixed(6)},${js.target.dec.toFixed(6)}` : null);
 
   /* ---- the helper ---------------------------------------------------------- */
@@ -74,15 +76,15 @@ const Field = (() => {
   function setHelper(on) {
     try { localStorage.setItem(HELPER_PREF, on ? "on" : "off"); } catch (e) { /* this session only */ }
     st.helperPref = on;
-    if (on && typeof S4Engine !== "undefined" && S4Engine.enabled()) S4Engine.setEnabled(false);   // one or the other
+    if (on && typeof PyEngine !== "undefined" && PyEngine.enabled()) PyEngine.setEnabled(false);   // one or the other
   }
 
-  // s4field runs either as the helper on this computer or as the engine in this
+  // skybound.py runs either as the helper on this computer or as the engine in this
   // browser (js/engine.js); the visitor picks one, and requests go to it
-  const ENGINE = typeof S4Engine !== "undefined" ? S4Engine : null;
+  const ENGINE = typeof PyEngine !== "undefined" ? PyEngine : null;
   const useEngine = () => !!(ENGINE && ENGINE.enabled() && !(st.helperPref ?? helperOn()));
   async function viaEngine(method, path, body, ms) {
-    const u = new URL(path, "http://s4field.invalid");
+    const u = new URL(path, "http://skybound.invalid");
     let r;
     try { r = await ENGINE.request(method, u.pathname, Object.fromEntries(u.searchParams), body, ms); }
     catch (e) { throw new Error(e.message === "TIMEOUT" ? "TIMEOUT" : "HELPER_DOWN"); }
@@ -104,56 +106,56 @@ const Field = (() => {
     return js;
   }
 
-  const START = "<code>python3 s4field/s4field.py --serve</code>";
+  const START = "<code>python3 python/skybound.py --serve</code>";
   const REPO = "https://github.com/cleber-si/SkyBound";
   function setStatus(kind, word, html) {
     el("fStatus").innerHTML = `<span class="pill ${kind}">${word}</span><div class="fld-status-body">${html}</div>`;
   }
   // how to get the helper running (the hosted page: the visitor may not have SkyBound's files)
   // Safari never lets an https:// website reach http://127.0.0.1 (WebKit treats it as mixed
-  // content, unlike Chrome, Firefox and Edge): there, SkyBound has to come from s4field itself
+  // content, unlike Chrome, Firefox and Edge): there, SkyBound has to come from skybound.py itself
   const SAFARI = /Safari\//.test(navigator.userAgent) && !/Chrome|Chromium|CriOS|Edg|OPR|Firefox|FxiOS/.test(navigator.userAgent);
   const LOCAL_URL = `${HELPER}/`;
   const localLink = `<a href="${LOCAL_URL}" target="_blank" rel="noopener"><b>${LOCAL_URL}</b></a>`;
-  const INSTALL = `<details class="hlp-how"><summary>First time? Set up s4field (once, a few minutes)</summary><ol>
+  const INSTALL = `<details class="hlp-how"><summary>First time? Set up skybound.py (once, a few minutes)</summary><ol>
       <li>You need Python 3.9 or newer, and numpy: <code>pip install numpy</code>
-        (add <code>matplotlib</code> only for s4field's command-line charts).</li>
+        (add <code>matplotlib</code> only for skybound.py's command-line charts).</li>
       <li>Download SkyBound (<a href="${REPO}/archive/refs/heads/main.zip" target="_blank" rel="noopener">zip</a>,
-        or <code>git clone ${REPO}.git</code>): s4field comes in it, in the <code>s4field/</code> folder.</li>
+        or <code>git clone ${REPO}.git</code>): skybound.py comes in it, in the <code>python/</code> folder.</li>
       <li>In the SkyBound folder, run ${START} and leave the terminal open. It answers only this
         computer, and keeps the Gaia stars it downloads in <code>cones/</code>, so a target also works offline later.</li>
-      <li>Open ${localLink}: s4field serves SkyBound itself there, already connected, in any browser (Safari
-        included) and with no permission to grant. Or come back here and click <b>Connect to s4field on this
+      <li>Open ${localLink}: skybound.py serves SkyBound itself there, already connected, in any browser (Safari
+        included) and with no permission to grant. Or come back here and click <b>Connect to skybound.py on this
         computer</b>; if your browser asks whether this site may reach apps or devices on this computer, allow it.
-        ${SAFARI ? "<b>Safari</b> never lets this website reach s4field: use the address above." : ""}</li></ol>
-      <p>Next time: just start s4field (step 3) and open ${localLink}.</p></details>`;
+        ${SAFARI ? "<b>Safari</b> never lets this website reach skybound.py: use the address above." : ""}</li></ol>
+      <p>Next time: just start skybound.py (step 3) and open ${localLink}.</p></details>`;
   const btn = (id, text, primary) => `<button type="button" class="${primary ? "btn-primary" : "btn-ghost"} btn-sm hlp-btn" id="${id}">${text}</button>`;
   // the hosted page, helper not turned on: what it is, the one thing to click, and how to get it
   const engineBtn = () => (ENGINE && ENGINE.supported()
     ? `<div class="hlp-act">${btn("fEngineOn", "Compute here, in this browser", true)}
         <span class="hlp-alt">A one-time download of about ${ENGINE.SIZE_MB} MB (Python and numpy, kept by your browser);
-        nothing to install. The same s4field, but <b>slower than the helper</b>, and it may only get the reduced
+        nothing to install. The same skybound.py, but <b>slower than the helper</b>, and it may only get the reduced
         Gaia list (GAVO).</span></div>`
     : "");
-  const offHtml = () => `<div class="hlp-head"><b>Comparison stars need s4field</b>, SkyBound's ranking program.
+  const offHtml = () => `<div class="hlp-head"><b>Comparison stars need skybound.py</b>, SkyBound's ranking program.
         It can run here in your browser, or on this computer as a helper. Everything else here works without it.</div>
       ${engineBtn()}
       <div class="hlp-act">${SAFARI
-        ? `<span class="hlp-alt">Safari doesn't let this website reach s4field. Start it, then open ${localLink} (the same SkyBound, connected).</span>`
-        : `${btn("fHelperOn", "Connect to s4field on this computer", !(ENGINE && ENGINE.supported()))}
+        ? `<span class="hlp-alt">Safari doesn't let this website reach skybound.py. Start it, then open ${localLink} (the same SkyBound, connected).</span>`
+        : `${btn("fHelperOn", "Connect to skybound.py on this computer", !(ENGINE && ENGINE.supported()))}
         <span class="hlp-alt">Faster, with the full Gaia catalogue from ESA. Already running it? Connect, or open ${localLink}. Never set it up? Open the steps below.</span>`}</div>${INSTALL}`;
-  const lookingHtml = () => `looking for s4field on this computer… If it isn't running, start it now: ${START}`
+  const lookingHtml = () => `looking for skybound.py on this computer… If it isn't running, start it now: ${START}`
       + (LOCAL_PAGE ? "" : ". If your browser asks to let this site reach apps or devices on this computer, <b>allow</b> it")
       + `. SkyBound connects by itself. ${LOCAL_PAGE ? "" : btn("fHelperOff", "Cancel")}${LOCAL_PAGE ? "" : INSTALL}`;
   const downHtml = () => (LOCAL_PAGE
     ? `not running. From the SkyBound folder run ${START}, then ${btn("fRetry", "Check again")}`
       + (ENGINE && ENGINE.supported() ? ` or ${btn("fEngineOn", "compute in this browser instead")}` : "")
-    : `s4field could not be reached on this computer. Is it running (${START})? If it is, open ${localLink}: it serves
+    : `skybound.py could not be reached on this computer. Is it running (${START})? If it is, open ${localLink}: it serves
        SkyBound itself, connected, in any browser. ${SAFARI ? "Safari never lets this website reach it."
        : "If you blocked this site from reaching apps on this computer, allow it again in the site settings (the icon left of the address)."}
        ${btn("fRetry", "Try again", !(ENGINE && ENGINE.supported()))} ${btn("fHelperOff", "Don't use it")}`
       + engineBtn() + INSTALL);
-  const okHtml = (js) => `s4field ${esc(js.s4field)} · ${js.cached.length} cached cone${js.cached.length === 1 ? "" : "s"}`
+  const okHtml = (js) => `skybound.py ${esc(js.skybound)} · ${js.cached.length} cached cone${js.cached.length === 1 ? "" : "s"}`
       + ` · <b>faster</b> than in the browser`
       + (LOCAL_PAGE ? "" : ` ${btn("fHelperOff", "Disconnect")}`);
 
@@ -162,7 +164,7 @@ const Field = (() => {
     const s = ENGINE.state();
     if (s === "ready") {
       const js = ENGINE.status() || { cached: [] };
-      return ["ok", "IN BROWSER", `s4field ${esc(js.s4field)} running in this browser · ${js.cached.length} star list${js.cached.length === 1 ? "" : "s"} kept here · `
+      return ["ok", "IN BROWSER", `skybound.py ${esc(js.skybound)} running in this browser · ${js.cached.length} star list${js.cached.length === 1 ? "" : "s"} kept here · `
         + `<b>slower</b> than the helper `
         + btn("fEngineOff", "Switch off")];
     }
@@ -170,7 +172,7 @@ const Field = (() => {
       return ["bad", "ENGINE", `the in-browser engine did not start: ${esc(ENGINE.error() || "unknown error")}. `
         + `${btn("fEngineRetry", "Try again", true)} ${btn("fEngineOff", "Don't use it")}`];
     const p = ENGINE.progress() || { step: 0, steps: 3, text: "starting" };
-    return ["wait", "LOADING", `preparing s4field in this browser: ${esc(p.text)}… (step ${Math.max(1, p.step)} of ${p.steps}`
+    return ["wait", "LOADING", `preparing skybound.py in this browser: ${esc(p.text)}… (step ${Math.max(1, p.step)} of ${p.steps}`
       + `; the first time downloads about ${ENGINE.SIZE_MB} MB, later visits start from your browser's copy) ${btn("fEngineOff", "Cancel")}`];
   }
   function engineStatus() {
@@ -178,7 +180,7 @@ const Field = (() => {
     setStatus(kind, word, html);
     if (ENGINE.state() === "ready") {
       const js = ENGINE.status();
-      st.helper = js && js.s4field;
+      st.helper = js && js.skybound;
       if (st.js && st.js.nohelper) { st.key = null; compute(true); }   // drawn without it: now with its stars
     }
   }
@@ -216,10 +218,10 @@ const Field = (() => {
   }
 
   // `look`: the user asked (Connect, Try again): keep looking for 3 minutes, so starting
-  // s4field or allowing the browser's prompt is enough, with no further click
+  // skybound.py or allowing the browser's prompt is enough, with no further click
   async function ping(look) {
     clearTimeout(st.pollTimer);
-    if (useEngine()) {                         // s4field in this browser: start it (from the cache after the first time)
+    if (useEngine()) {                         // skybound.py in this browser: start it (from the cache after the first time)
       ENGINE.start().catch(() => {});
       engineStatus();
       return ENGINE.state() === "ready";
@@ -230,13 +232,15 @@ const Field = (() => {
     }
     if (look === true) st.pollUntil = Date.now() + 180000;
     const polling = Date.now() < (st.pollUntil || 0);
-    if (!polling) setStatus("wait", "…", "checking the s4field helper");
+    if (!polling) setStatus("wait", "…", "checking the skybound.py helper");
     try {
       const js = await api("/api/status", 5000);
-      st.helper = js.s4field;
+      st.helper = js.skybound || "0";           // s4field (before SkyBound 2.0.0): too old, whatever its number
+      st.helperName = helperName(js);
       st.pollUntil = 0;
-      if (!verOK(js.s4field)) {
-        setStatus("bad", "OLD HELPER", `s4field ${esc(js.s4field)} is running, but this page needs ${MIN_HELPER} or newer. `
+      if (!verOK(st.helper)) {
+        setStatus("bad", "OLD HELPER", `${esc(st.helperName)} is running, but this page needs skybound.py ${MIN_HELPER} or newer`
+          + `${js.skybound ? "" : " (s4field was renamed skybound.py in SkyBound 2.0.0)"}. `
           + `Stop it (Ctrl-C) and start the one in ${LOCAL_PAGE ? "this SkyBound folder" : `a fresh download of SkyBound (<a href="${REPO}/archive/refs/heads/main.zip">zip</a>)`}: ${START} `
           + `(copy your old <code>cones/</code> folder there to keep its downloads), then ${btn("fRetry", "Check again")}`);
         return false;
@@ -324,7 +328,7 @@ const Field = (() => {
     const t = listed();
     return t && t.named && !t.byCoords ? t.name : coordText();
   }
-  // what s4field is asked for: the name (the helper resolves it), or, in the browser,
+  // what skybound.py is asked for: the name (the helper resolves it), or, in the browser,
   // the coordinates the page already has (web pages may not ask the Exoplanet Archive)
   const reqTarget = () => (useEngine() ? coordText() || fieldTarget() : fieldTarget());
   // with the helper, a named target is sent by name (its star list is cached under that name)
@@ -412,7 +416,7 @@ const Field = (() => {
   //   1. the reference tables (js/targets.js), in the page: no network, ~0.15 s;
   //   2. the local helper, when it is in use: Sesame and the NASA Exoplanet Archive, from
   //      your computer, where no CORS rule stops it;
-  //   3. otherwise (no helper, or s4field in this browser) the page's own online lookups:
+  //   3. otherwise (no helper, or skybound.py in this browser) the page's own online lookups:
   //      a Gaia DR3 ID from GAVO, any other name from Sesame.
   // The field is then asked for with the position found here (pos=), so the helper never
   // looks the name up a second time.
@@ -431,7 +435,7 @@ const Field = (() => {
         if (e.message !== "HELPER_DOWN") throw e;      // it answered: too slow, or it doesn't know the name
       }
     }
-    if (!L) throw new Error(`Name lookup needs the s4field helper: run ${START}, or type RA and Dec.`);
+    if (!L) throw new Error(`Name lookup needs the skybound.py helper: run ${START}, or type RA and Dec.`);
     nameMsg("", `looking up <b>${esc(text)}</b> online, from this browser…`);
     try {
       const h = await L.resolve(text, { memo: false });   // the tables again (instant), then GAVO or Sesame
@@ -573,7 +577,7 @@ const Field = (() => {
     const key = q.p.toString();
     if (auto && key === st.key) return;
     if (st.helper && !verOK(st.helper)) {
-      showError(`The running helper (s4field ${esc(st.helper)}) is older than this page needs (${MIN_HELPER}): see above.`);
+      showError(`The running helper (${esc(st.helperName || "skybound.py " + st.helper)}) is older than this page needs (skybound.py ${MIN_HELPER}): see above.`);
       return;
     }
     st.busy = true;
@@ -603,8 +607,8 @@ const Field = (() => {
         st.key = key; st.computed = true; st.lastTarget = fieldTarget();
         drawGeneric(genericFrom(null));
       }
-      else if (e.message === "TIMEOUT") showError("s4field did not answer within 3 minutes (a slow catalogue download?). Try again.");
-      else {                             // s4field couldn't rank this field: still show the footprint on the sky
+      else if (e.message === "TIMEOUT") showError("skybound.py did not answer within 3 minutes (a slow catalogue download?). Try again.");
+      else {                             // skybound.py couldn't rank this field: still show the footprint on the sky
         st.key = key; st.computed = true; st.lastTarget = fieldTarget();
         drawGeneric(genericFrom(null));
         showError(esc(e.message).replace(/\n/g, "<br>") + "<br><span class=\"hint\">The field is drawn centred on the target, without comparison stars.</span>");
@@ -621,7 +625,7 @@ const Field = (() => {
   /* ---- a loaded FoV (and SPARC4 without the helper) ------------------------ */
   // The FoV's science regions, turned to the field PA, go to the helper once
   // (POST /api/fov -> an id); /api/field?fov=id then ranks the comparison stars
-  // by brightness in the chosen band (s4field basic mode). Without the helper
+  // by brightness in the chosen band (skybound.py basic mode). Without the helper
   // the field is drawn on the sky image alone.
   function genericFrom(res) {
     const _label = (listed() || {}).name || "";
@@ -699,7 +703,7 @@ const Field = (() => {
     const p = genericParams(), key = genKey(p);
     if (auto && key === st.key) return;
     if (st.helper && !verOK(st.helper)) {
-      showError(`The running helper (s4field ${esc(st.helper)}) is older than this page needs (${MIN_HELPER}): see above.`);
+      showError(`The running helper (${esc(st.helperName || "skybound.py " + st.helper)}) is older than this page needs (skybound.py ${MIN_HELPER}): see above.`);
       return;
     }
     st.busy = true;
@@ -730,7 +734,7 @@ const Field = (() => {
       drawGeneric(js);
     } catch (e) {
       if (st.js && st.lastTarget !== target) { el("fOut").hidden = true; st.js = null; st.key = null; }
-      showError(e.message === "TIMEOUT" ? "s4field did not answer within 3 minutes (a slow catalogue download?). Try again."
+      showError(e.message === "TIMEOUT" ? "skybound.py did not answer within 3 minutes (a slow catalogue download?). Try again."
                                         : esc(e.message).replace(/\n/g, "<br>"));
     } finally {
       st.busy = false;
@@ -817,8 +821,8 @@ const Field = (() => {
     el("fSummary").innerHTML = h;
     const A = FoV.analyse(fov);
     const how = !ranked
-      ? (s4 ? "SPARC4 without the helper: its footprint and guider are drawn, but finding comparison stars needs s4field."
-            : "Without the helper the field is drawn on the sky image only: comparison stars need s4field.")
+      ? (s4 ? "SPARC4 without the helper: its footprint and guider are drawn, but finding comparison stars needs skybound.py."
+            : "Without the helper the field is drawn on the sky image only: comparison stars need skybound.py.")
       : blank ? "No target star: no comparison stars."
       : `Target BP−RP ${f2(t.bp_rp)}; V ${f2(t.V)}${band !== "V" && band !== "G" ? `; ${esc(band)} ${f2(t.mag)}` : ""}. Ranked by brightness in ${esc(band)}`
         + ` (photon noise only, no exposure model), with Gaia quality, isolation (${js.settings.iso_radius}″) and`
@@ -830,10 +834,10 @@ const Field = (() => {
     const notes = [];
     if (js.nohelper) notes.push({ w: useEngine()
       ? (ENGINE.state() === "failed" ? "The in-browser engine did not start (see above): the field is drawn on the sky image only."
-                                     : "Drawn on the sky image for now: s4field is getting ready in this browser (see above).")
+                                     : "Drawn on the sky image for now: skybound.py is getting ready in this browser (see above).")
       : (st.helperPref ?? helperOn())
-      ? "s4field is not answering: the field is drawn on the sky image only, without Gaia stars or comparison stars."
-      : "Drawn on the sky image only: Gaia stars and comparison stars need s4field (see above)." });
+      ? "skybound.py is not answering: the field is drawn on the sky image only, without Gaia stars or comparison stars."
+      : "Drawn on the sky image only: Gaia stars and comparison stars need skybound.py (see above)." });
     const coneR = coneRadius(js);
     if (js.sky && A.outer > coneR * 0.95)
       notes.push({ w: `This FoV reaches ${(A.outer / 60).toFixed(1)}′ from its centre, but the Gaia stars cover only `
@@ -1463,7 +1467,7 @@ const Field = (() => {
     return null;
   }
   function genericTable(js, inF) {
-    if (!js.sky) { el("fTable").innerHTML = '<tr><td style="text-align:left">Stars in the field: start the s4field helper for the Gaia list.</td></tr>'; return; }
+    if (!js.sky) { el("fTable").innerHTML = '<tr><td style="text-align:left">Stars in the field: start the skybound.py helper for the Gaia list.</td></tr>'; return; }
     const top = inF.slice(0, GEN_TOP), lab = regLabel(), many = !!lab;
     el("fTable").innerHTML = `<tr><th></th><th>G</th><th>from target</th><th>E, N</th>${many ? "<th>region</th>" : ""}</tr>`
       + top.map((s, k) => `<tr><td title="Gaia DR3 ${esc(s.id)}">${k + 1}</td><td>${s.G.toFixed(2)}</td>`
@@ -1678,7 +1682,7 @@ const Field = (() => {
   }
 
   // "Centre": the field centre on the target (offset 0, 0), scored as a pointing of your own.
-  // Shown when s4field ranked the field and its centre is off the target (without s4field,
+  // Shown when skybound.py ranked the field and its centre is off the target (without skybound.py,
   // the reset button already says "Centre").
   const canCentre = () => !!(st.js && st.mode !== "mosaic" && !st.js.mosaic && !(st.js.generic && !st.js.ranked)
     && st.js.target && !st.js.target.blank);
@@ -1819,7 +1823,7 @@ const Field = (() => {
       const cell = (v) => (v == null ? "" : /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
       const p = js.pointing, ascii = (x) => sgn(x).replace("−", "-"), cs = js.settings;
       const head = [
-        `# s4field ${js.s4field} star list for ${st.fov.name} (via SkyBound) -- basic mode, band ${cs.band}`,
+        `# skybound.py ${js.skybound} star list for ${st.fov.name} (via SkyBound) -- basic mode, band ${cs.band}`,
         t.blank ? `# position ${t.text || ""}: no Gaia star there, no comparison stars` : `# target ${t.text || ""} = Gaia DR3 ${t.source_id}`,
         `# field centre ${p.hms} (RA ${p.ra.toFixed(6)}, Dec ${p.dec.toFixed(6)} deg); field PA ${st.fpa} deg (east of north)`,
         `# offset from the target: RA.cos(dec) ${ascii(p.offset_ra_cosdec_arcsec)}"  DEC ${ascii(p.offset_dec_arcsec)}"${p.fixed ? " (your pointing)" : " (recommended)"}`,
@@ -1832,7 +1836,7 @@ const Field = (() => {
     }
     const ascii = (x) => sgn(x).replace("−", "-");
     const head = [
-      `# SkyBound, ${st.fov.name}: Gaia DR3 stars in the field (G < 18, from the s4field helper), brightest first`,
+      `# SkyBound, ${st.fov.name}: Gaia DR3 stars in the field (G < 18, from the skybound.py helper), brightest first`,
       `# target ${t.text || js._label || ""}${t.blank ? " (no Gaia star there)" : ` = Gaia DR3 ${t.source_id}`}; epoch ${t.epoch.toFixed(3)}`,
       `# field centre ${centreText()}; offset from the target RA.cos(dec) ${ascii(st.fo.e)}"  DEC ${ascii(st.fo.n)}"; field PA ${st.fpa} deg (east of north)`,
       "# dE, dN: arcsec East, North of the target; x, y: arcsec in the FoV file's frame (x East, y North at PA 0) from the field centre",
@@ -1855,7 +1859,7 @@ const Field = (() => {
     const cell = (v) => (v == null ? "" : /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
     const p = js.pointing, s = js.settings, ascii = (x) => sgn(x).replace("−", "-");
     const head = [
-      `# s4field ${js.s4field} star list (via SkyBound)${s.basic ? " -- BASIC (brightness only)" : ""}`,
+      `# skybound.py ${js.skybound} star list (via SkyBound)${s.basic ? " -- BASIC (brightness only)" : ""}`,
       js.target.blank ? `# position ${js.target.text || ""}: no Gaia star there, no comparison stars`
                       : `# target ${js.target.text || ""} = Gaia DR3 ${js.target.source_id}`,
       `# field centre ${p.hms} (RA ${p.ra.toFixed(6)}, Dec ${p.dec.toFixed(6)} deg)`,
@@ -2890,14 +2894,14 @@ ${res.join("\n")}
   }
   function fovMsg(kind, html) { el("fovMsg").className = "fov-msg" + (kind ? " " + kind : ""); el("fovMsg").innerHTML = html; }
 
-  // the controls that only mean something for SPARC4 (s4field) are hidden for a loaded FoV
+  // the controls that only mean something for SPARC4 (skybound.py) are hidden for a loaded FoV
   function applyFovUI() {
     const s4 = isS4(), mosaic = st.mode === "mosaic";
     el("fMField").classList.toggle("on", !mosaic); el("fMMosaic").classList.toggle("on", mosaic);
     el("fMosRow").hidden = !mosaic; el("fMosIntro").hidden = !mosaic;
     el("fBandWrap").hidden = mosaic;
     for (const id of ["fTabs", "fModeLab", "fModeTipWrap"]) el(id).hidden = !s4 || mosaic;
-    el("fPaWrap").hidden = s4 && !mosaic;              // SPARC4's mosaic turns; its field is s4field's, at PA 0
+    el("fPaWrap").hidden = s4 && !mosaic;              // SPARC4's mosaic turns; its field is skybound.py's, at PA 0
     el("fPa").value = String(mosaic && s4 ? +mos.pa || 0 : st.fpa);
     el("fGenIntro").hidden = s4 || mosaic;
     el("fBand").value = FoV.settingsOf(st.fov).band;
@@ -2939,7 +2943,7 @@ ${res.join("\n")}
     if (f.builtin) {
       h += `<p class="fov-note">Built in: the area common to the four channels measured from the 2026 pipeline WCS, the
         Savart second image and the guider of <code>sparc4_fov.xml</code>. Comparison stars, offsets and the guider angle
-        come from the s4field helper. Its position angle is fixed (no rotator on the 1.6 m).</p>`;
+        come from the skybound.py helper. Its position angle is fixed (no rotator on the 1.6 m).</p>`;
     } else {
       const G = FoV.groups(f);
       h += `<table class="fov-roles"><tr><th>Region</th><th>Shape</th><th>How many</th><th>Role</th></tr>`
@@ -2951,7 +2955,7 @@ ${res.join("\n")}
         as "in the field". The file's x is taken as East and y as North at position angle 0; the field PA turns it east of north.`
         + (f.rollable ? "" : " The file does not mark this FoV as rollable; SkyBound lets you turn it anyway.") + "</p>";
       const c = FoV.settingsOf(f), v = (x) => (x == null ? "" : String(x));
-      h += `<div class="fov-set"><b>Comparison stars</b> <span class="fov-note">(ranked by s4field in the band chosen beside Field PA)</span><br>
+      h += `<div class="fov-set"><b>Comparison stars</b> <span class="fov-note">(ranked by skybound.py in the band chosen beside Field PA)</span><br>
         <label>edge margin <input type="number" data-set="margin" min="0" step="1" value="${v(c.margin)}">″</label>
         <label>isolation radius <input type="number" data-set="iso" min="0.5" step="0.5" value="${v(c.iso)}">″</label>
         <label>second image (polarimeter) <input type="number" data-set="sep" min="0" step="0.1" placeholder="none" value="${v(c.split && c.split.sep)}">″
@@ -3387,7 +3391,7 @@ ${res.join("\n")}
   else setTimeout(init, 0);
 
   /* ---- a target's star list: downloaded again, or forgotten (the target list's menu) ---- */
-  // where star lists come from now: "helper" (s4field on this computer, answering), "browser", or null
+  // where star lists come from now: "helper" (skybound.py on this computer, answering), "browser", or null
   const starSource = () => (useEngine() ? "browser" : st.helper ? "helper" : null);
   // the active target's list downloaded again (refresh=1), shown in the comparison field.
   // Resolves to {ok, why}: ok once the new list came back
@@ -3404,7 +3408,7 @@ ${res.join("\n")}
     return { ok, why: ok ? "" : st.refreshErr === "HELPER_DOWN" || !starSource() ? "no source" : "failed" };
   }
   // what the cache knows a target by: its name (sent to the helper), and its coordinates
-  // (typed targets, and every request of the in-browser s4field)
+  // (typed targets, and every request of the in-browser skybound.py)
   function targetTexts(t) {
     const ra = parseAngle(t.raTxt), dec = parseAngle(t.decTxt);
     const c = isFinite(ra) && isFinite(dec) ? `${(ra * 15).toFixed(6)} ${dec.toFixed(6)}` : null;
@@ -3426,7 +3430,7 @@ ${res.join("\n")}
     }
     CACHE.clear(); st.key = null; st.recKey = null;
     const body = JSON.stringify({ targets: texts });
-    if (st.helperPref ?? helperOn()) {                     // s4field on this computer: its cones/ folder
+    if (st.helperPref ?? helperOn()) {                     // skybound.py on this computer: its cones/ folder
       try {
         const r = await fetch(HELPER + "/api/forget", { method: "POST", body, cache: "no-store",
                                                          headers: { "Content-Type": "application/json" } });
@@ -3435,7 +3439,7 @@ ${res.join("\n")}
     }
     if (ENGINE) {                                          // this browser's star lists
       const run = ENGINE.state();
-      if (run === "ready" || run === "loading") {          // through s4field itself: its files and the browser's copy
+      if (run === "ready" || run === "loading") {          // through skybound.py itself: its files and the browser's copy
         try { out.browser = ((await viaEngine("POST", "/api/forget", body, 60000)).forgot || []).length; }
         catch (e) { out.browser = "error"; }
       } else if (window.KeptStars) {

@@ -401,7 +401,7 @@
   details.site-adv{margin-top:14px;border-top:1px solid var(--line);padding-top:10px}
   details.site-adv > summary{cursor:pointer;font-size:12.5px;color:var(--navy-800);font-weight:600}
 
-  /* ---- comparison field (s4field) ---- */
+  /* ---- comparison field (skybound.py) ---- */
   .tabs{display:inline-flex;background:#eef2f8;border-radius:9px;padding:3px;gap:2px}
   .tabs button{background:transparent;color:var(--grey);padding:6px 16px;font-size:12.5px;border-radius:7px}
   .tabs button.on{background:#fff;color:var(--navy-800);box-shadow:0 1px 2px rgba(11,26,46,.12)}
@@ -609,7 +609,7 @@
     <div class="sub">Where the mount can go — <em>anytime, anywhere</em>.</div>
   </div>
   <div class="hdr-right">
-    <div class="ver">v1.15.0</div>
+    <div class="ver">v2.0.0</div>
     <div class="sig">By <strong>Cleber Silva</strong> · UFC/MALTED · <a href="https://github.com/cleber-si/skybound" target="_blank" rel="noopener">source</a></div>
   </div>
 </header>
@@ -970,7 +970,7 @@
       </div>
       <p class="fld-intro" id="fGenIntro" hidden>Finds the pointing whose comparison stars are <b>closest in brightness to the
         target</b> in the chosen band, within the ΔV window below, with Gaia quality, isolation and edge checks on this
-        instrument's detector(s) (s4field basic mode: no exposure model). Drag the field to try another pointing, turn it with
+        instrument's detector(s) (skybound.py basic mode: no exposure model). Drag the field to try another pointing, turn it with
         <b>Field PA</b> (0° = the FoV's y axis to the north). Edge margin, isolation, a polarimeter's second image and the
         guide-star range are under <b>Regions…</b>.</p>
       <div class="row mos-row" id="fMosRow" hidden>
@@ -1088,7 +1088,7 @@
         saturation and noise: a star 0.35 mag brighter than a target at 50% of saturation stays under 70%, and the full model
         has used comparisons up to 8 mag fainter.
       </div>
-      <div class="fld-status" id="fStatus"><span class="pill wait">…</span><span>checking the s4field helper</span></div>
+      <div class="fld-status" id="fStatus"><span class="pill wait">…</span><span>checking the skybound.py helper</span></div>
       <div id="fError"></div>
       <div id="fStale"></div>
       <div id="fOut" hidden>
@@ -1123,7 +1123,7 @@
               <button class="btn-ghost btn-sm" id="fCsv" type="button">Download star list (CSV)</button>
             </div>
             <div id="fNotes"></div>
-            <details class="rep" id="fRepWrap"><summary>Full s4field report</summary><pre id="fReport"></pre></details>
+            <details class="rep" id="fRepWrap"><summary>Full skybound.py report</summary><pre id="fReport"></pre></details>
           </div>
         </div>
       </div>
@@ -1150,8 +1150,8 @@
     <div class="kept-imp" id="keptImp" hidden><span id="keptImpText"></span>
       <span class="kept-imp-btns"><button class="btn-primary btn-sm" id="keptImpGo" type="button">Import and reload</button>
       <button class="btn-ghost btn-sm" id="keptImpNo" type="button">Cancel</button></span></div>
-    <p class="kept-intro hint">Erasing reloads the page; what was erased starts as on a first visit. The local s4field helper keeps its own star
-      lists on your computer (its <code>cones</code> folder), which the page can't reach; Python and numpy for the in-browser s4field stay in the
+    <p class="kept-intro hint">Erasing reloads the page; what was erased starts as on a first visit. The local skybound.py helper keeps its own star
+      lists on your computer (its <code>cones</code> folder), which the page can't reach; Python and numpy for the in-browser skybound.py stay in the
       browser's own cache.</p>
   </section>
 
@@ -1167,11 +1167,11 @@
       <b>Sun &amp; Moon.</b> Sun ≈ 0.01°; Moon from the full Meeus (ELP-2000) series, ≈ 1 arcmin.<br>
       <b>Time.</b> Selected observatory's local civil time, from its time zone (IANA rules, as kept by your browser), so summer time is followed where the site has it. A custom site keeps the time zone of the last telescope chosen. The chart runs local noon to noon.<br>
       <b>Name lookup.</b> Fastest first, in every mode: the target list, names looked up before in this browser, the reference
-      tables in <code>js/targets.js</code> (built by <code>tools/build_targets.py</code>; catalogue positions), then the local <code>s4field</code>
+      tables in <code>js/targets.js</code> (built by <code>tools/build_targets.py</code>; catalogue positions), then the local <code>skybound.py</code>
       helper when it runs (Sesame, then the NASA Exoplanet Archive), otherwise the browser itself (CDS Sesame; a Gaia DR3 ID from GAVO,
       moved to epoch 2000). The message under the name says which source answered.<br>
-      <b>Comparison field.</b> Done by <code>s4field</code> (SPARC4 on the OPD 1.6 m), which runs on your computer: start it with
-      <code>python3 s4field/s4field.py --serve</code> from the SkyBound folder. It needs the network only the first time a target is used
+      <b>Comparison field.</b> Done by <code>skybound.py</code> (SPARC4 on the OPD 1.6 m), which runs on your computer: start it with
+      <code>python3 python/skybound.py --serve</code> from the SkyBound folder. It needs the network only the first time a target is used
       (Gaia DR3 from the ESA archive, or GAVO's reduced copy when ESA is down); cones are then kept in <code>cones/</code>.
       <i>Basic</i> ranks comparison stars by brightness alone (photon noise, within the ΔV window, default 0.35 mag brighter to 8 mag fainter than the target; no readout trails);
       <i>Advanced</i> adds exposure times, seeing, sky, Moon and the airmass at the chosen time. The sky image is a survey of your choice (DSS2 colour by default) drawn from the survey's HiPS tiles (CDS); DSS2 is decades older than Gaia, so
@@ -1184,7 +1184,7 @@
 
 <!-- each file is asked for with ?v=<version>, so a new version never mixes with files
      the browser kept from an older one: change it with the header's version -->
-<script src="js/sites.js?v=1.15.0"></script>
+<script src="js/sites.js?v=2.0.0"></script>
 <script>
 "use strict";
 /* Numbers use the dot: a decimal comma typed or pasted into a number field (or RA/Dec) becomes a dot.
@@ -1481,7 +1481,7 @@ function tmenuOpen(i,btn){
   const M=$("tgtMenu"), nm=escH(t.name);
   M.innerHTML='<div class="tm-head">'+nm+'</div>'
     +'<button type="button" role="menuitem" data-act="del">Remove from the list</button>'
-    +'<button type="button" role="menuitem" data-act="forget">Remove and forget<small>also what this browser and s4field keep for it: its looked-up name, star lists, mosaics</small></button>'
+    +'<button type="button" role="menuitem" data-act="forget">Remove and forget<small>also what this browser and skybound.py keep for it: its looked-up name, star lists, mosaics</small></button>'
     +'<button type="button" role="menuitem" data-act="refresh">Download its star list again<small>a fresh copy from Gaia, shown in the comparison field</small></button>';
   M.hidden=false; btn.setAttribute("aria-expanded","true");
   tmenuPlace(); M.querySelector("button").focus(); }
@@ -1513,8 +1513,8 @@ async function tgtForget(i){
   if(name) what.push("its looked-up name");
   if(r.mosaics) what.push(plN(r.mosaics,"mosaic"));
   if(files) what.push(plN(files,"star-list file"));
-  const left=r.helper==="down"?" s4field on this computer did not answer: the star list it keeps in <code>cones/</code> stays."
-    :r.helper==="old"?" s4field on this computer is older than 0.19.0, which deletes star lists from here: the one it keeps stays."
+  const left=r.helper==="down"?" skybound.py on this computer did not answer: the star list it keeps in <code>cones/</code> stays."
+    :r.helper==="old"?" skybound.py on this computer is too old to delete star lists from here: the one it keeps stays."
     :r.helper==="error"||r.browser==="error"?" A star list could not be deleted.":"";
   tMsgSet(left?"bad":"","<b>"+nm+"</b> removed and forgotten"+(what.length?": "+what.join(", ").replace(/, ([^,]*)$/," and $1")+".":" (nothing else was kept for it).")+left);
   if(window.Kept) Kept.show(); }
@@ -1527,7 +1527,7 @@ async function tgtRefresh(i){
   const r=await Field.refreshStars();
   if(TARGETS[ACTIVE]!==t) return;                      // another target chosen meanwhile: its own message
   tMsgSet(r.ok?"":"bad",r.ok?"<b>"+nm+"</b>: star list downloaded again, now in the comparison field."
-    :r.why==="no source"?"Downloading a star list needs s4field, on this computer or in this browser: see the comparison field."
+    :r.why==="no source"?"Downloading a star list needs skybound.py, on this computer or in this browser: see the comparison field."
     :"<b>"+nm+"</b>: the star list could not be downloaded again (see the comparison field). The one kept is still used."); }
 
 /* ---- the list kept in this browser, saved to and loaded from a file ------- */
@@ -2408,15 +2408,15 @@ miniShow();
 newHint();
 render();
 </script>
-<script src="js/lookup.js?v=1.15.0"></script>
-<script src="js/fov.js?v=1.15.0"></script>
-<script src="js/hips.js?v=1.15.0"></script>
-<script src="js/engine.js?v=1.15.0"></script>
-<script src="js/field.js?v=1.15.0"></script>
-<script src="js/worldmap.js?v=1.15.0"></script>
-<script src="js/site.js?v=1.15.0"></script>
-<script src="js/kept.js?v=1.15.0"></script>
-<script src="js/camfit.js?v=1.15.0"></script>
-<script src="js/sky.js?v=1.15.0"></script>
+<script src="js/lookup.js?v=2.0.0"></script>
+<script src="js/fov.js?v=2.0.0"></script>
+<script src="js/hips.js?v=2.0.0"></script>
+<script src="js/engine.js?v=2.0.0"></script>
+<script src="js/field.js?v=2.0.0"></script>
+<script src="js/worldmap.js?v=2.0.0"></script>
+<script src="js/site.js?v=2.0.0"></script>
+<script src="js/kept.js?v=2.0.0"></script>
+<script src="js/camfit.js?v=2.0.0"></script>
+<script src="js/sky.js?v=2.0.0"></script>
 </body>
 </html>
